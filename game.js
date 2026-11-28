@@ -1,0 +1,1527 @@
+const overlay = document.querySelector('#overlay');
+const startButton = document.querySelector('#start');
+const errorText = document.querySelector('#error');
+const sceneElement = document.querySelector('#scene');
+
+let THREE;
+try {
+  THREE = await import('https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js');
+} catch {
+  errorText.textContent = '게임을 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해 주세요.';
+  startButton.disabled = true;
+  throw new Error('Failed to load Three.js');
+}
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xaacfc3);
+scene.fog = new THREE.Fog(0xaacfc3, 35, 95);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 150);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+sceneElement.append(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xe6f5e5, 0x657a4b, 2));
+const sun = new THREE.DirectionalLight(0xffedc4, 2.1);
+sun.position.set(-20, 35, 15);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35 });
+scene.add(sun);
+
+const material = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.88, ...extra });
+const inventory = { seeds: 9, crop: 0, carrot: 0, tomato: 0, berry: 0, potion: 0, meat: 0, grass: 0, wood: 0, leaves: 0, stone: 0, salad: 0, cookedMeat: 0, stew: 0, bandage: 0, charm: 0, tonic: 0, dust: 0, fang: 0, star: 0 };
+const inventoryElements = Object.fromEntries(Object.keys(inventory).map(item => [item, document.querySelector(`#inventory-${item}`)]));
+const inventoryNames = { seeds: '🌱 씨앗', crop: '🌾 밀', carrot: '🥕 당근', tomato: '🍅 토마토', berry: '🫐 열매', potion: '🧪 회복 물약', meat: '🍖 고기', grass: '🟩 흙 블록', wood: '🪵 나무', leaves: '🍃 잎', stone: '🪨 돌', salad: '🥗 잎 샐러드', cookedMeat: '🍗 구운 고기', stew: '🍲 채소 수프', bandage: '🩹 잎 붕대', charm: '🛡️ 방한 부적', tonic: '🧴 응급약', dust: '✨ 마력 가루', fang: '🦴 송곳니', star: '💎 별 조각' };
+const inventoryGrid = document.querySelector('#inventory-grid');
+const inventoryPanel = document.querySelector('#inventory-panel');
+const inventoryToggle = document.querySelector('#inventory-toggle');
+const craftingStatus = document.querySelector('#crafting-status');
+let selectedTool = 'hands';
+const quickSlots = [
+  { key: 'hands', icon: '✋', name: '맨손', type: 'tool' },
+  { key: 'wand', icon: '🪄', name: '지팡이', type: 'tool' },
+  { key: 'pickaxe', icon: '⛏️', name: '곡괭이', type: 'tool' },
+  { key: 'axe', icon: '🪓', name: '도끼', type: 'tool' },
+  { key: 'hoe', icon: '🔨', name: '괭이', type: 'tool' },
+  { key: 'basket', icon: '🧺', name: '바구니', type: 'tool' },
+  { key: 'shovel', icon: '🪏', name: '삽', type: 'tool' },
+  { key: 'potion', icon: '🧪', name: '물약', type: 'item' },
+  { key: 'bandage', icon: '🩹', name: '붕대', type: 'item' }
+];
+let selectedQuickSlot = 0;
+let gold = 20;
+const ownedTools = { wand: 0, pickaxe: 0, axe: 0, hoe: 0, basket: 0, shovel: 0 };
+const goldCount = document.querySelector('#gold-count');
+const shopStatus = document.querySelector('#shop-status');
+const merchantPanel = document.querySelector('#merchant-panel');
+const merchantGold = document.querySelector('#merchant-gold');
+const merchantStatus = document.querySelector('#merchant-status');
+const upgradeStatus = document.querySelector('#upgrade-status');
+const toolLevels = { wand: 0, pickaxe: 0, axe: 0, hoe: 0, basket: 0, shovel: 0 };
+let workbench = false;
+for (const button of document.querySelectorAll('[data-recipe-category]')) {
+  button.addEventListener('click', () => {
+    const selected = button.dataset.recipeCategory;
+    for (const category of document.querySelectorAll('[data-recipe-category]')) category.setAttribute('aria-pressed', String(category === button));
+    for (const page of document.querySelectorAll('[data-recipe-page]')) page.hidden = page.dataset.recipePage !== selected;
+    craftingStatus.textContent = '';
+    document.querySelector('#camp-status').textContent = '';
+  });
+}
+const salePrices = { crop: 8, carrot: 10, tomato: 12, berry: 4, meat: 12 };
+const buyPrices = { charm: 25, tonic: 18 };
+function updateInventory() {
+  for (const item of Object.keys(inventory)) inventoryElements[item].textContent = inventory[item];
+  inventoryGrid.replaceChildren(...Object.keys(inventory).map(item => {
+    const slot = document.createElement('div');
+    const label = document.createElement('span');
+    const count = document.createElement('b');
+    label.textContent = inventoryNames[item];
+    count.textContent = `${inventory[item]}개`;
+    slot.append(label, count);
+    return slot;
+  }));
+  updateQuickSlots();
+}
+function updateQuickSlots() {
+  const bar = document.querySelector('#quick-slots');
+  bar.replaceChildren(...quickSlots.map((slot, index) => {
+    const count = slot.key === 'hands' ? '∞' : slot.type === 'tool' ? ownedTools[slot.key] : inventory[slot.key];
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'quick-slot'; button.dataset.quickSlot = String(index);
+    button.setAttribute('aria-pressed', String(index === selectedQuickSlot));
+    button.setAttribute('aria-disabled', String(count === 0));
+    button.setAttribute('aria-label', `${index + 1}번 ${slot.name}, ${count === '∞' ? '항상 사용 가능' : `${count}개`}`);
+    for (const [className, text] of [['quick-key', String(index + 1)], ['quick-icon', slot.icon], ['quick-count', String(count)]]) {
+      const part = document.createElement('span'); part.className = className; part.textContent = text; button.append(part);
+    }
+    button.addEventListener('click', () => { if (playing) selectQuickSlot(index); });
+    return button;
+  }));
+}
+function selectQuickSlot(index) {
+  const slot = quickSlots[index];
+  const count = slot.key === 'hands' ? 1 : slot.type === 'tool' ? ownedTools[slot.key] : inventory[slot.key];
+  if (!count) { showFarmMessage(`${slot.name}: 보유한 것이 없어요`); return; }
+  selectedQuickSlot = index;
+  if (slot.type === 'tool') {
+    selectedTool = slot.key;
+    for (const [name, model] of Object.entries(heldTools)) model.visible = name === selectedTool;
+    for (const item of document.querySelectorAll('[data-tool]')) item.setAttribute('aria-pressed', String(item.dataset.tool === selectedTool));
+    document.querySelector('#selected-tool').textContent = selectedTool === 'hands' ? '맨손' : selectedTool === 'wand' ? '마법 지팡이' : tools[selectedTool].name;
+  } else {
+    for (const model of Object.values(heldTools)) model.visible = false;
+    document.querySelector('#selected-tool').textContent = slot.name;
+  }
+  updateQuickSlots();
+  saveGame();
+}
+function useQuickItem() {
+  const slot = quickSlots[selectedQuickSlot];
+  if (slot.type !== 'item') return false;
+  craftingStatus.textContent = '';
+  campStatus.textContent = '';
+  if (slot.key === 'potion') usePotion();
+  else if (slot.key === 'bandage') eatFood('bandage');
+  else if (slot.key === 'tonic') document.querySelector('#use-tonic').click();
+  showFarmMessage(craftingStatus.textContent || campStatus.textContent);
+  return true;
+}
+updateInventory();
+function updateGold() { goldCount.textContent = gold; merchantGold.textContent = gold; }
+for (const button of document.querySelectorAll('[data-buy]')) {
+  button.addEventListener('click', () => {
+    const item = button.dataset.buy;
+    const price = buyPrices[item];
+    if (merchantPanel.hidden) return;
+    if (gold < price) { merchantStatus.textContent = `금화가 부족해요. ${inventoryNames[item]}: ${price}금화`; return; }
+    gold -= price;
+    inventory[item]++;
+    updateGold();
+    updateInventory();
+    merchantStatus.textContent = `${inventoryNames[item]} 1개를 샀어요.`;
+    saveGame();
+  });
+}
+for (const button of document.querySelectorAll('[data-sell]')) {
+  button.addEventListener('click', () => {
+    const item = button.dataset.sell;
+    if (inventory[item] < 1) { shopStatus.textContent = `판매할 ${inventoryNames[item]}: 0개`; return; }
+    inventory[item]--;
+    gold += salePrices[item];
+    updateGold();
+    updateInventory();
+    updateBasketBerries();
+    shopStatus.textContent = `${inventoryNames[item]} 1개를 팔았어요.`;
+    saveGame();
+  });
+}
+
+const farmPlots = [];
+const soilMaterial = material(0x79513a);
+const seedlingMaterial = material(0x78ae56);
+const crops = [
+  { key: 'crop', name: '밀', color: 0xf2bd62, seconds: 10 },
+  { key: 'carrot', name: '당근', color: 0xf28c3e, seconds: 12 },
+  { key: 'tomato', name: '토마토', color: 0xd95148, seconds: 15 }
+];
+for (const crop of crops) crop.material = material(crop.color);
+let selectedCrop = 0;
+const selectedCropText = document.querySelector('#selected-crop');
+function selectCrop(index) {
+  selectedCrop = index;
+  selectedCropText.textContent = crops[index].name;
+  showFarmMessage(`${crops[index].name} 선택`);
+}
+const plotGeometry = new THREE.BoxGeometry(1.1, 0.09, 1.1);
+const stemGeometry = new THREE.CylinderGeometry(0.035, 0.045, 0.55, 7);
+const leafGeometry = new THREE.SphereGeometry(0.16, 8, 6);
+const cropGeometry = new THREE.SphereGeometry(0.19, 10, 8);
+function addFarmPlot(x, z, created = false) {
+  const soil = new THREE.Mesh(plotGeometry, soilMaterial);
+  soil.position.set(x, 0.045, z);
+  soil.receiveShadow = true;
+  scene.add(soil);
+  const plot = { soil, plant: null, age: 0, grown: false, created };
+  farmPlots.push(plot);
+  return plot;
+}
+for (let x = 5; x <= 7; x++) {
+  for (let z = -3; z <= -1; z++) {
+    addFarmPlot(x * 1.2, z * 1.2);
+  }
+}
+const farmStatus = document.querySelector('#farm-status');
+let harvestCount = 0;
+let farmMessageTime = 0;
+function showFarmMessage(message) {
+  farmStatus.textContent = `${message} · 수확 ${harvestCount}개`;
+  farmMessageTime = 4;
+}
+function plantCrop(plot, cropType, age = 0) {
+  const plant = new THREE.Group();
+  const stem = new THREE.Mesh(stemGeometry, seedlingMaterial);
+  stem.position.y = 0.32;
+  plant.add(stem);
+  for (const side of [-1, 1]) {
+    const leaf = new THREE.Mesh(leafGeometry, seedlingMaterial);
+    leaf.position.set(side * 0.15, 0.35, 0);
+    leaf.scale.set(1.2, 0.55, 0.6);
+    plant.add(leaf);
+  }
+  const crop = new THREE.Mesh(cropGeometry, cropType.material);
+  crop.position.y = 0.67;
+  crop.visible = age >= cropType.seconds;
+  plant.add(crop);
+  plant.position.set(plot.soil.position.x, 0.09, plot.soil.position.z);
+  plant.scale.setScalar(0.38 + 0.62 * age / cropType.seconds);
+  scene.add(plant);
+  Object.assign(plot, { plant, crop, cropType, age, grown: age >= cropType.seconds });
+}
+function useFarm() {
+  let nearest = null;
+  let nearestDistance = 2.2;
+  for (const plot of farmPlots) {
+    const distance = Math.hypot(player.position.x - plot.soil.position.x, player.position.z - plot.soil.position.z);
+    if (distance < nearestDistance) { nearest = plot; nearestDistance = distance; }
+  }
+  if (!nearest) { showFarmMessage('밭 가까이에서 F를 눌러 주세요'); return; }
+  if (!nearest.plant) {
+    if (inventory.seeds === 0) { showFarmMessage('씨앗이 없어요'); return; }
+    const cropType = crops[selectedCrop];
+    plantCrop(nearest, cropType);
+    inventory.seeds--;
+    updateInventory();
+    showFarmMessage(`${cropType.name} 씨앗을 심었어요! ${cropType.seconds}초 후 수확할 수 있어요`);
+    saveGame();
+  } else if (!nearest.grown) {
+    showFarmMessage('아직 자라고 있어요');
+  } else {
+    scene.remove(nearest.plant);
+    nearest.plant = null;
+    nearest.crop = null;
+    nearest.grown = false;
+    harvestCount++;
+    inventory[nearest.cropType.key] += Math.max(1, toolLevels.hoe);
+    inventory.seeds++;
+    updateInventory();
+    showFarmMessage(`${nearest.cropType.name} 수확을 마쳤어요!`);
+    saveGame();
+  }
+}
+
+const blocks = new Map();
+const groundSize = 64;
+const removedGround = new Set();
+const groundOverrides = new Map();
+const groundMaterial = material(0x83ad69);
+let groundMesh;
+function groundKey(x, z) { return `${x},${z}`; }
+function groundExists(x, z) { return x >= -groundSize && x < groundSize && z >= -groundSize && z < groundSize && !removedGround.has(groundKey(x, z)); }
+function refreshGround() {
+  if (groundMesh) { scene.remove(groundMesh); groundMesh.dispose(); }
+  groundMesh = new THREE.InstancedMesh(blockGeometry, groundMaterial, groundSize * 2 * groundSize * 2 - removedGround.size);
+  groundMesh.userData.ground = true;
+  groundMesh.userData.cells = [];
+  const matrix = new THREE.Matrix4();
+  const color = new THREE.Color();
+  let index = 0;
+  for (let x = -groundSize; x < groundSize; x++) for (let z = -groundSize; z < groundSize; z++) {
+    if (!groundExists(x, z)) continue;
+    matrix.makeTranslation(x, -0.5, z);
+    groundMesh.setMatrixAt(index, matrix);
+    const tint = 0.9 + ((Math.abs(x * 31 + z * 17) % 7) / 70);
+    groundMesh.setColorAt(index, color.setRGB(tint, tint, tint));
+    groundMesh.userData.cells[index++] = { x, y: -1, z };
+  }
+  groundMesh.instanceMatrix.needsUpdate = true;
+  groundMesh.receiveShadow = true;
+  scene.add(groundMesh);
+}
+const blockGeometry = new THREE.BoxGeometry(1, 1, 1);
+const blockMaterials = {
+  grass: material(0x83ad69),
+  wood: material(0x8b6648),
+  leaves: material(0x5d925a),
+  stone: material(0xb6bba5)
+};
+const blockKey = (x, y, z) => `${x},${y},${z}`;
+refreshGround();
+function addBlock(x, y, z, type = 'grass') {
+  if (y === -1) {
+    const key = groundKey(x, z);
+    if (type !== 'grass' || !removedGround.has(key)) return false;
+    removedGround.delete(key);
+    groundOverrides.delete(key);
+    refreshGround();
+    return true;
+  }
+  const key = blockKey(x, y, z);
+  if (blocks.has(key)) return false;
+  const block = new THREE.Mesh(blockGeometry, blockMaterials[type]);
+  block.position.set(x, y + 0.5, z);
+  block.userData.cell = { x, y, z };
+  block.userData.type = type;
+  block.castShadow = true;
+  block.receiveShadow = true;
+  scene.add(block);
+  blocks.set(key, block);
+  return true;
+}
+function removeGround(x, z) {
+  if (!groundExists(x, z)) return false;
+  if (camp && camp.x === x && camp.z === z) { showFarmMessage('모닥불 아래 땅은 부술 수 없어요'); return false; }
+  if (farmPlots.some(plot => Math.abs(plot.soil.position.x - x) < 0.8 && Math.abs(plot.soil.position.z - z) < 0.8)) { showFarmMessage('밭 아래 블록은 부술 수 없어요'); return false; }
+  const key = groundKey(x, z);
+  removedGround.add(key);
+  groundOverrides.set(key, true);
+  refreshGround();
+  return true;
+}
+for (let x = -4; x <= 4; x++) {
+  for (let z = -13; z <= -7; z++) addBlock(x, 0, z);
+}
+for (let y = 1; y <= 3; y++) addBlock(-2, y, -11, 'wood');
+for (let x = -3; x <= -1; x++) {
+  for (let z = -12; z <= -10; z++) addBlock(x, 4, z, 'leaves');
+}
+addBlock(2, 1, -10, 'stone');
+addBlock(2, 2, -10, 'stone');
+
+const trunkMaterial = material(0x80644c);
+const leavesMaterials = [material(0x6d9768), material(0x779f73), material(0x8bae7d)];
+const targets = [];
+const worldWoodGeometry = new THREE.CylinderGeometry(0.22, 0.32, 2.3, 7);
+const worldLeavesGeometries = [0, 1, 2].map(i => new THREE.ConeGeometry(1.55 - i * 0.23, 2.2, 8));
+function tree(x, z, scale) {
+  const group = new THREE.Group();
+  const trunk = new THREE.Mesh(worldWoodGeometry, trunkMaterial);
+  trunk.position.y = 1.15;
+  trunk.castShadow = true;
+  group.add(trunk);
+  for (let i = 0; i < 3; i++) {
+    const leaves = new THREE.Mesh(worldLeavesGeometries[i], leavesMaterials[i]);
+    leaves.position.y = 2.1 + i * 0.85;
+    leaves.castShadow = true;
+    group.add(leaves);
+  }
+  group.position.set(x, 0, z);
+  group.scale.setScalar(scale);
+  scene.add(group);
+  targets.push({ id: `tree-${targets.length}`, object: group, kind: 'tree', center: new THREE.Vector3(x, 2.1 * scale, z), radius: 1.55 * scale, minY: 0, maxY: 4.9 * scale });
+}
+let seed = 1289;
+function random() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+for (let i = 0; i < 65; i++) {
+  const angle = random() * Math.PI * 2;
+  const distance = 11 + random() * 43;
+  tree(Math.cos(angle) * distance, Math.sin(angle) * distance, 0.7 + random() * 0.8);
+}
+const rockMaterial = material(0xa0ad98);
+const resourceRespawn = [];
+for (let i = 0; i < 22; i++) {
+  const radius = 0.3 + random() * 0.5;
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(radius, 0), rockMaterial);
+  const angle = random() * Math.PI * 2;
+  const distance = 7 + random() * 25;
+  rock.position.set(Math.cos(angle) * distance, 0.22, Math.sin(angle) * distance);
+  rock.scale.y = 0.65;
+  rock.castShadow = true;
+  scene.add(rock);
+  targets.push({ id: `rock-${i}`, object: rock, kind: 'rock', center: rock.position.clone(), radius, minY: 0, maxY: 0.22 + radius * 0.65 });
+}
+for (let i = 0; i < 90; i++) {
+  const angle = random() * Math.PI * 2;
+  const distance = 35 + random() * 25;
+  tree(Math.cos(angle) * distance, Math.sin(angle) * distance, 0.7 + random() * 0.8);
+}
+
+const player = new THREE.Group();
+const robeMaterial = material(0x526c8d);
+const skinMaterial = material(0xf1cba3);
+const robe = new THREE.Mesh(new THREE.ConeGeometry(0.48, 1.2, 8), robeMaterial);
+robe.position.y = 0.65;
+robe.castShadow = true;
+player.add(robe);
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), skinMaterial);
+head.position.y = 1.42;
+head.castShadow = true;
+player.add(head);
+const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.07, 12), material(0x455978));
+brim.position.y = 1.65;
+player.add(brim);
+const hat = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.85, 12), material(0x455978));
+hat.position.y = 2.05;
+hat.castShadow = true;
+player.add(hat);
+function makeArm(side) {
+  const arm = new THREE.Group();
+  arm.position.set(side * 0.32, 1.04, 0);
+  arm.rotation.z = side * 0.38;
+  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 0.55, 8), robeMaterial);
+  sleeve.position.y = -0.23;
+  sleeve.castShadow = true;
+  arm.add(sleeve);
+  const hand = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), skinMaterial);
+  hand.position.y = -0.52;
+  hand.castShadow = true;
+  arm.add(hand);
+  player.add(arm);
+  return arm;
+}
+makeArm(-1);
+const staffArm = makeArm(1);
+const staff = new THREE.Group();
+staff.position.set(0.04, -0.52, 0);
+staff.rotation.z = -0.38;
+const staffWood = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.065, 1.5, 8), material(0x765038));
+staffWood.position.y = 0.45;
+staffWood.castShadow = true;
+staff.add(staffWood);
+const staffTip = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), material(0xffc175, { emissive: 0xb55b23, emissiveIntensity: 0.75 }));
+staffTip.position.y = 1.24;
+staff.add(staffTip);
+const staffMuzzle = new THREE.Object3D();
+staffMuzzle.position.y = 1.4;
+staff.add(staffMuzzle);
+staffArm.add(staff);
+staff.visible = false;
+const toolWoodMaterial = material(0x765038);
+const toolMetalMaterial = material(0xbcc8c4, { metalness: 0.45, roughness: 0.45 });
+const basketMaterial = material(0xc49a63);
+function addToolMesh(group, geometry, toolMaterial, x, y, z, rotation = 0) {
+  const part = new THREE.Mesh(geometry, toolMaterial);
+  part.position.set(x, y, z);
+  part.rotation.z = rotation;
+  part.castShadow = true;
+  group.add(part);
+}
+function makeHandTool(kind) {
+  const tool = new THREE.Group();
+  tool.position.set(0.04, -0.52, 0);
+  tool.rotation.z = -0.38;
+  if (kind === 'basket') {
+    addToolMesh(tool, new THREE.CylinderGeometry(0.3, 0.22, 0.35, 10), basketMaterial, 0, -0.22, 0);
+    addToolMesh(tool, new THREE.TorusGeometry(0.23, 0.035, 6, 16, Math.PI), basketMaterial, 0, -0.04, 0);
+  } else {
+    addToolMesh(tool, new THREE.CylinderGeometry(0.045, 0.055, 1.15, 8), toolWoodMaterial, 0, 0.25, 0);
+    if (kind === 'pickaxe') {
+      addToolMesh(tool, new THREE.BoxGeometry(0.8, 0.12, 0.16), toolMetalMaterial, 0, 0.83, 0);
+      addToolMesh(tool, new THREE.ConeGeometry(0.11, 0.26, 4), toolMetalMaterial, 0.47, 0.82, 0, -Math.PI / 2);
+      addToolMesh(tool, new THREE.ConeGeometry(0.11, 0.26, 4), toolMetalMaterial, -0.47, 0.82, 0, Math.PI / 2);
+    } else if (kind === 'axe') {
+      addToolMesh(tool, new THREE.BoxGeometry(0.38, 0.4, 0.12), toolMetalMaterial, 0.19, 0.76, 0);
+    } else if (kind === 'shovel') {
+      addToolMesh(tool, new THREE.BoxGeometry(0.28, 0.42, 0.1), toolMetalMaterial, 0, 0.84, 0);
+    } else {
+      addToolMesh(tool, new THREE.BoxGeometry(0.42, 0.14, 0.28), toolMetalMaterial, 0.17, 0.77, 0);
+    }
+  }
+  tool.visible = false;
+  staffArm.add(tool);
+  return tool;
+}
+const heldTools = { wand: staff, pickaxe: makeHandTool('pickaxe'), axe: makeHandTool('axe'), hoe: makeHandTool('hoe'), basket: makeHandTool('basket'), shovel: makeHandTool('shovel') };
+const basketBerryMaterial = material(0xc74860);
+const basketBerryGeometry = new THREE.SphereGeometry(0.12, 10, 8);
+const basketBerries = [[-0.14, -0.01, -0.1], [0.13, -0.01, -0.1], [0, 0.02, 0.11]].map(([x, y, z]) => {
+  const berry = new THREE.Mesh(basketBerryGeometry, basketBerryMaterial);
+  berry.position.set(x, y, z);
+  berry.visible = false;
+  heldTools.basket.add(berry);
+  return berry;
+});
+function updateBasketBerries() {
+  for (let i = 0; i < basketBerries.length; i++) basketBerries[i].visible = i < inventory.berry;
+}
+updateBasketBerries();
+scene.add(player);
+
+let playerLevel = 1;
+let playerExperience = 0;
+let armorLevel = 0;
+let armorEquipped = false;
+const armorShell = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.55, 0.62, 8, 1, true), material(0x77a866, { side: THREE.DoubleSide }));
+armorShell.position.y = 0.76;
+armorShell.visible = false;
+player.add(armorShell);
+function updateProgressDisplay() {
+  document.querySelector('#player-level').textContent = `레벨 ${playerLevel} · 경험치 ${playerExperience} / ${playerLevel * 30}`;
+  document.querySelector('#armor-display').textContent = armorLevel ? `갑옷 ${armorLevel}단계 · ${armorEquipped ? '착용 중' : '미착용'}` : '갑옷 없음';
+  armorShell.visible = armorEquipped && armorLevel > 0;
+  armorShell.material.color.setHex([0x77a866, 0x77a866, 0x9aa7a6, 0xe2be68][armorLevel] || 0x77a866);
+  document.querySelector('#armor-status').textContent = armorLevel ? `갑옷 ${armorLevel}단계 · ${armorEquipped ? '착용 중' : '미착용'}` : '갑옷이 없어요.';
+}
+function gainExperience(amount) {
+  playerExperience += amount;
+  let leveled = false;
+  while (playerExperience >= playerLevel * 30 && playerLevel < 100) { playerExperience -= playerLevel * 30; playerLevel++; leveled = true; }
+  if (playerLevel === 100) playerExperience = Math.min(playerExperience, 2999);
+  if (leveled) { health = 100; updateHealth(); announceEvent(`⭐ 레벨 ${playerLevel}! 체력을 회복했어요.`, 'gift'); }
+  updateProgressDisplay();
+}
+function craftArmor() {
+  if (armorLevel) { document.querySelector('#armor-status').textContent = '이미 갑옷을 갖고 있어요.'; return; }
+  if (!takeIngredients({ leaves: 5, wood: 2 })) { document.querySelector('#armor-status').textContent = campStatus.textContent; return; }
+  armorLevel = 1; armorEquipped = true; updateInventory(); updateProgressDisplay(); saveGame();
+}
+function upgradeArmor() {
+  const status = document.querySelector('#armor-status');
+  if (!armorLevel) { status.textContent = '먼저 갑옷을 만들어 주세요.'; return; }
+  if (!workbench || !nearCamp()) { status.textContent = '모닥불 근처에 작업대를 만들고 가까이 가 주세요.'; return; }
+  if (armorLevel >= 3) { status.textContent = '이미 최고 단계예요.'; return; }
+  if (!takeIngredients(armorLevel === 1 ? { stone: 4, fang: 2 } : { stone: 6, star: 1 })) { status.textContent = campStatus.textContent; return; }
+  armorLevel++; updateInventory(); updateProgressDisplay(); saveGame();
+}
+document.querySelector('#craft-armor').addEventListener('click', craftArmor);
+document.querySelector('#upgrade-armor').addEventListener('click', upgradeArmor);
+document.querySelector('#toggle-armor').addEventListener('click', () => { if (!armorLevel) { document.querySelector('#armor-status').textContent = '먼저 갑옷을 만들어 주세요.'; return; } armorEquipped = !armorEquipped; updateProgressDisplay(); saveGame(); });
+updateProgressDisplay();
+
+let health = 100;
+let damageCooldown = 0;
+const healthFill = document.querySelector('#health-fill');
+const healthText = document.querySelector('#health-text');
+function updateHealth() {
+  healthFill.style.width = `${health}%`;
+  healthFill.parentElement.setAttribute('aria-valuenow', health);
+  healthText.textContent = `${health} / 100`;
+}
+function craftPotion() {
+  if (inventory.berry < 2) { craftingStatus.textContent = '열매가 2개 필요해요.'; return; }
+  inventory.berry -= 2;
+  inventory.potion++;
+  updateInventory();
+  updateBasketBerries();
+  craftingStatus.textContent = '회복 물약을 만들었어요!';
+  saveGame();
+}
+function craftTool(tool) {
+  const recipes = {
+    wand: { name: '마법 지팡이', needs: { wood: 2, stone: 1 } },
+    pickaxe: { name: '곡괭이', needs: { wood: 2, stone: 3 } },
+    axe: { name: '도끼', needs: { wood: 2, stone: 3 } },
+    hoe: { name: '괭이', needs: { wood: 2, stone: 2 } },
+    shovel: { name: '삽', needs: { wood: 2, stone: 1 } },
+    basket: { name: '채집 바구니', needs: { wood: 1, leaves: 3 } }
+  };
+  const recipe = recipes[tool];
+  if (ownedTools[tool] >= 99) { craftingStatus.textContent = `${recipe.name}은 99개까지 만들 수 있어요.`; return; }
+  const lacking = Object.entries(recipe.needs).find(([item, count]) => inventory[item] < count);
+  if (lacking) { craftingStatus.textContent = `${inventoryNames[lacking[0]]} ${lacking[1]}개가 필요해요.`; return; }
+  for (const [item, count] of Object.entries(recipe.needs)) inventory[item] -= count;
+  ownedTools[tool]++;
+  if (!toolLevels[tool]) toolLevels[tool] = 1;
+  document.querySelector(`[data-tool="${tool}"] b`).textContent = ownedTools[tool];
+  document.querySelector(`[data-tool="${tool}"]`).disabled = false;
+  updateToolLevels();
+  updateInventory();
+  craftingStatus.textContent = `${recipe.name} 1개를 만들었어요!`;
+  saveGame();
+}
+function usePotion() {
+  if (inventory.potion === 0) { craftingStatus.textContent = '회복 물약이 없어요.'; return; }
+  if (health >= 100) { craftingStatus.textContent = '체력이 이미 가득 찼어요.'; return; }
+  inventory.potion--;
+  health = Math.min(100, health + 40);
+  updateInventory();
+  updateHealth();
+  craftingStatus.textContent = '물약을 마셔 체력을 회복했어요!';
+  saveGame();
+}
+const campStatus = document.querySelector('#camp-status');
+let camp = null;
+let cookingPot = false;
+let campModel = null;
+function takeIngredients(needs) {
+  const lacking = Object.entries(needs).find(([item, count]) => inventory[item] < count);
+  if (lacking) { campStatus.textContent = `${inventoryNames[lacking[0]]} ${lacking[1]}개가 필요해요.`; return false; }
+  for (const [item, count] of Object.entries(needs)) inventory[item] -= count;
+  return true;
+}
+function showCampModel() {
+  if (campModel) scene.remove(campModel);
+  if (!camp) return;
+  campModel = new THREE.Group();
+  const stones = material(0x969e8d), wood = material(0x765038), flame = material(0xffa544, { emissive: 0xb45013, emissiveIntensity: 0.8 });
+  for (let i = 0; i < 7; i++) {
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), stones);
+    rock.position.set(Math.cos(i * Math.PI * 2 / 7) * 0.58, 0.15, Math.sin(i * Math.PI * 2 / 7) * 0.58);
+    campModel.add(rock);
+  }
+  const log = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.8, 6), wood);
+  log.rotation.z = Math.PI / 2; log.position.y = 0.16; campModel.add(log);
+  const fire = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.65, 6), flame);
+  fire.position.y = 0.52; campModel.add(fire);
+  if (cookingPot) {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.2, 0.35, 8), material(0x444f50));
+    pot.position.set(0.72, 0.25, 0); campModel.add(pot);
+  }
+  if (workbench) {
+    const benchMaterial = material(0x9a704c);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.15, 0.7), benchMaterial);
+    top.position.set(-1.1, 0.8, 0); campModel.add(top);
+    for (const x of [-1.5, -0.7]) for (const z of [-0.25, 0.25]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.8, 0.12), benchMaterial);
+      leg.position.set(x, 0.4, z); campModel.add(leg);
+    }
+  }
+  campModel.position.set(camp.x, camp.y, camp.z);
+  scene.add(campModel);
+}
+function nearCamp() { return camp && Math.hypot(player.position.x - camp.x, player.position.z - camp.z) <= 3 && Math.abs(player.position.y - camp.y) <= 2; }
+function craftCamp() {
+  if (camp) { campStatus.textContent = '이미 베이스캠프가 있어요.'; return; }
+  const x = Math.round(player.position.x + 2), z = Math.round(player.position.z);
+  if (!groundExists(x, z) || blocks.has(blockKey(x, 0, z)) || farmPlots.some(plot => Math.hypot(plot.soil.position.x - x, plot.soil.position.z - z) < 1.2) || Math.hypot(merchant.position.x - x, merchant.position.z - z) < 1.3) { campStatus.textContent = '주변에 평평하고 비어 있는 땅이 필요해요.'; return; }
+  if (!takeIngredients({ wood: 2, stone: 2, leaves: 1 })) return;
+  camp = { x, y: 0, z };
+  showCampModel(); updateInventory(); campStatus.textContent = '모닥불을 설치했어요! 이곳이 베이스캠프예요.'; saveGame();
+}
+function craftPot() {
+  if (!camp) { campStatus.textContent = '먼저 모닥불을 설치해 주세요.'; return; }
+  if (!nearCamp()) { campStatus.textContent = '모닥불 가까이에서 만들어 주세요.'; return; }
+  if (cookingPot) { campStatus.textContent = '이미 요리 냄비가 있어요.'; return; }
+  if (!takeIngredients({ stone: 2, wood: 1 })) return;
+  cookingPot = true; showCampModel(); updateInventory(); campStatus.textContent = '요리 냄비를 만들었어요!'; saveGame();
+}
+function updateToolLevels() {
+  for (const key of Object.keys(toolLevels)) {
+    const button = document.querySelector(`[data-upgrade-tool="${key}"]`);
+    const labels = { wand: '🪄 지팡이', pickaxe: '⛏️ 곡괭이', axe: '🪓 도끼', hoe: '🔨 괭이', basket: '🧺 바구니', shovel: '🪏 삽' };
+    button.textContent = `${labels[key]} · ${toolLevels[key] ? `${toolLevels[key]}단계` : '없음'}`;
+  }
+  document.querySelector('#craft-workbench').textContent = workbench ? '⚒️ 작업대 설치 완료' : '⚒️ 작업대 · 나무 3 + 돌 2 + 잎 1';
+}
+function craftWorkbench() {
+  if (!camp) { upgradeStatus.textContent = '먼저 모닥불을 설치해 주세요.'; return; }
+  if (!nearCamp()) { upgradeStatus.textContent = '모닥불 가까이에서 작업대를 만들어 주세요.'; return; }
+  if (workbench) { upgradeStatus.textContent = '이미 작업대가 있어요.'; return; }
+  if (!takeIngredients({ wood: 3, stone: 2, leaves: 1 })) { upgradeStatus.textContent = campStatus.textContent; return; }
+  workbench = true;
+  showCampModel(); updateInventory(); updateToolLevels();
+  upgradeStatus.textContent = '작업대를 만들었어요. 이제 도구를 강화할 수 있어요.';
+  saveGame();
+}
+function upgradeTool(tool) {
+  if (!ownedTools[tool]) { upgradeStatus.textContent = '먼저 해당 기본 도구를 만들어 주세요.'; return; }
+  if (!workbench || !nearCamp()) { upgradeStatus.textContent = '모닥불 근처에 작업대를 만들고 가까이 가 주세요.'; return; }
+  if (toolLevels[tool] >= 3) { upgradeStatus.textContent = '이미 최고 단계예요.'; return; }
+  const needs = toolLevels[tool] === 1 ? { wood: 2, stone: 3, leaves: 1 } : { wood: 4, stone: 5, leaves: 3 };
+  if (!takeIngredients(needs)) { upgradeStatus.textContent = campStatus.textContent; return; }
+  toolLevels[tool]++;
+  updateInventory(); updateToolLevels();
+  upgradeStatus.textContent = `${toolLevels[tool]}단계로 강화했어요!`;
+  saveGame();
+}
+document.querySelector('#craft-workbench').addEventListener('click', craftWorkbench);
+for (const button of document.querySelectorAll('[data-upgrade-tool]')) button.addEventListener('click', () => upgradeTool(button.dataset.upgradeTool));
+updateToolLevels();
+const foodRecipes = {
+  bandage: { needs: { leaves: 2 }, heal: 20, camp: false, pot: false },
+  salad: { needs: { leaves: 2, berry: 1 }, heal: 25, camp: false, pot: false },
+  cookedMeat: { needs: { meat: 1, wood: 1 }, heal: 35, camp: true, pot: false },
+  stew: { needs: { carrot: 1, tomato: 1, leaves: 1 }, heal: 45, camp: true, pot: true }
+};
+function makeFood(item) {
+  const recipe = foodRecipes[item];
+  if (recipe.camp && !nearCamp()) { campStatus.textContent = '모닥불 가까이에서 요리해 주세요.'; return; }
+  if (recipe.pot && !cookingPot) { campStatus.textContent = '먼저 요리 냄비를 만들어 주세요.'; return; }
+  if (!takeIngredients(recipe.needs)) return;
+  inventory[item]++; updateInventory(); updateBasketBerries();
+  campStatus.textContent = `${inventoryNames[item]} 1개를 만들었어요.`; saveGame();
+}
+function eatFood(item) {
+  if (!inventory[item]) { campStatus.textContent = `${inventoryNames[item]}이 없어요.`; return; }
+  if (health >= 100) { campStatus.textContent = '체력이 이미 가득 찼어요.'; return; }
+  inventory[item]--; health = Math.min(100, health + foodRecipes[item].heal);
+  updateInventory(); updateHealth(); campStatus.textContent = '사용해서 체력을 회복했어요.'; saveGame();
+}
+document.querySelector('#craft-camp').addEventListener('click', craftCamp);
+document.querySelector('#craft-pot').addEventListener('click', craftPot);
+for (const button of document.querySelectorAll('[data-make]')) button.addEventListener('click', () => makeFood(button.dataset.make));
+for (const button of document.querySelectorAll('[data-eat]')) button.addEventListener('click', () => eatFood(button.dataset.eat));
+document.querySelector('#craft-potion').addEventListener('click', craftPotion);
+document.querySelector('#use-potion').addEventListener('click', usePotion);
+document.querySelector('#use-tonic').addEventListener('click', () => {
+  if (!inventory.tonic) { craftingStatus.textContent = '응급약이 없어요.'; return; }
+  if (health >= 100) { craftingStatus.textContent = '체력이 이미 가득 찼어요.'; return; }
+  inventory.tonic--; health = Math.min(100, health + 70);
+  updateInventory(); updateHealth(); craftingStatus.textContent = '응급약으로 체력을 회복했어요!'; saveGame();
+});
+for (const button of document.querySelectorAll('[data-craft-tool]')) button.addEventListener('click', () => craftTool(button.dataset.craftTool));
+function damagePlayer(amount, ignoreCooldown = false) {
+  if (damageCooldown > 0 && !ignoreCooldown) return;
+  const protection = armorEquipped ? armorLevel * 0.12 : 0;
+  health = Math.max(0, health - Math.max(1, Math.round(amount * (1 - protection))));
+  damageCooldown = 2;
+  if (health === 0) {
+    player.position.set(camp && groundExists(camp.x, camp.z) && !blocks.has(blockKey(camp.x, 0, camp.z)) ? camp.x : 0, 0, camp && groundExists(camp.x, camp.z) && !blocks.has(blockKey(camp.x, 0, camp.z)) ? camp.z : 0);
+    verticalSpeed = 0;
+    grounded = true;
+    health = 100;
+    showFarmMessage(camp ? '기운을 잃어 베이스캠프로 돌아왔어요' : '기운을 잃어 시작 지점으로 돌아왔어요');
+  } else showFarmMessage('야생동물에게 부딪혔어요');
+  updateHealth();
+  saveGame();
+}
+updateHealth();
+
+const berryBushes = [];
+const bushGeometry = new THREE.BoxGeometry(1.12, 1.12, 1.12);
+const berryGeometry = new THREE.BoxGeometry(0.24, 0.24, 0.24);
+const bushMaterial = material(0x528b57);
+const berryMaterial = material(0xc74860);
+for (const [x, z] of [[-5, -2], [-7, 2], [3, 6]]) {
+  const bush = new THREE.Group();
+  const leaves = new THREE.Mesh(bushGeometry, bushMaterial);
+  leaves.scale.set(1, 0.75, 1);
+  leaves.position.y = 0.42;
+  bush.add(leaves);
+  for (const [bx, by, bz] of [[-0.3, 0.55, 0.32], [0.22, 0.65, 0.3], [0.1, 0.48, -0.4]]) {
+    const berry = new THREE.Mesh(berryGeometry, berryMaterial);
+    berry.position.set(bx, by, bz);
+    berry.userData.isBerry = true;
+    bush.add(berry);
+  }
+  bush.position.set(x, 0, z);
+  bush.userData.id = `bush-${berryBushes.length}`;
+  bush.userData.hasBerries = true;
+  scene.add(bush);
+  berryBushes.push(bush);
+}
+function gatherBerry() {
+  let nearest = -1;
+  let nearestDistance = 2.2;
+  for (let i = 0; i < berryBushes.length; i++) {
+    const bush = berryBushes[i];
+    const distance = Math.hypot(player.position.x - bush.position.x, player.position.z - bush.position.z);
+    if (distance < nearestDistance) { nearest = i; nearestDistance = distance; }
+  }
+  if (nearest < 0) { showFarmMessage('열매 덤불 가까이에서 G를 눌러 주세요'); return; }
+  const bush = berryBushes[nearest];
+  if (!bush.userData.hasBerries) { showFarmMessage('아직 열매가 다시 자라고 있어요'); return; }
+  setBushBerries(bush, false);
+  scheduleRespawn(bush.userData.id, 'bush');
+  inventory.berry += Math.max(1, toolLevels.basket);
+  updateInventory();
+  updateBasketBerries();
+  showFarmMessage('열매를 채집했어요');
+  saveGame();
+}
+function setBushBerries(bush, available) {
+  bush.userData.hasBerries = available;
+  for (const child of bush.children) if (child.userData.isBerry) child.visible = available;
+}
+
+const animals = [];
+const animalMaterial = material(0xb89875);
+const animalEarMaterial = material(0xe0b2a7);
+for (const [x, z] of [[-7, -5], [-9, 1], [2, -17]]) {
+  const animal = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), animalMaterial);
+  body.scale.set(1, 0.8, 0.75);
+  body.position.y = 0.55;
+  animal.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), animalMaterial);
+  head.position.set(0, 0.75, -0.4);
+  animal.add(head);
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), animalEarMaterial);
+    ear.scale.set(0.65, 1.8, 0.5);
+    ear.position.set(side * 0.19, 1.1, -0.38);
+    animal.add(ear);
+  }
+  animal.position.set(x, 0, z);
+  scene.add(animal);
+  animals.push(animal);
+  animal.userData.resourceId = `animal-${animals.length - 1}`;
+  targets.push({ id: animal.userData.resourceId, object: animal, kind: 'animal', center: new THREE.Vector3(x, 0.6, z), radius: 0.65, minY: 0, maxY: 1.3 });
+}
+
+const merchant = new THREE.Group();
+const merchantBody = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 1.2, 8), material(0x9b714d));
+merchantBody.position.y = 0.62;
+merchantBody.castShadow = true;
+merchant.add(merchantBody);
+const merchantHead = new THREE.Mesh(new THREE.SphereGeometry(0.27, 10, 8), material(0xf1cba3));
+merchantHead.position.y = 1.42;
+merchant.add(merchantHead);
+const merchantHat = new THREE.Mesh(new THREE.ConeGeometry(0.48, 0.5, 8), material(0xba8060));
+merchantHat.position.y = 1.77;
+merchant.add(merchantHat);
+const merchantMarker = new THREE.Mesh(new THREE.OctahedronGeometry(0.17), material(0xf6d27a, { emissive: 0xb88422, emissiveIntensity: 0.5 }));
+merchantMarker.position.y = 2.25;
+merchant.add(merchantMarker);
+const merchantLocations = [[-5, 6], [6, 5], [-8, -3], [9, -5], [0, 10]];
+let merchantLocation = Math.floor(Math.random() * merchantLocations.length);
+function placeMerchant() { const [x, z] = merchantLocations[merchantLocation]; merchant.position.set(x, 0, z); delete merchant.userData.wander; }
+placeMerchant();
+scene.add(merchant);
+function walkableForWanderer(x, z) {
+  if (Math.abs(x) > 62 || Math.abs(z) > 62 || !groundExists(Math.round(x), Math.round(z))) return false;
+  if ([...blocks.values()].some(block => Math.abs(x - block.position.x) < 0.9 && Math.abs(z - block.position.z) < 0.9 && block.position.y - 0.5 < 1.5 && block.position.y + 0.5 > 0)) return false;
+  if (farmPlots.some(plot => Math.hypot(x - plot.soil.position.x, z - plot.soil.position.z) < 0.8)) return false;
+  return !camp || Math.hypot(x - camp.x, z - camp.z) > 1.1;
+}
+function wander(object, delta, speed, radius, avoidPlayer) {
+  let state = object.userData.wander;
+  if (!state) state = object.userData.wander = { home: object.position.clone(), timer: 0, angle: 0, moving: false };
+  state.timer -= delta;
+  if (state.timer <= 0) { state.timer = 1.5 + Math.random() * 3; state.angle = Math.random() * Math.PI * 2; state.moving = Math.random() < 0.7; }
+  if (!state.moving || (avoidPlayer && Math.hypot(player.position.x - object.position.x, player.position.z - object.position.z) < 2.7)) return;
+  const x = object.position.x + Math.sin(state.angle) * speed * delta;
+  const z = object.position.z + Math.cos(state.angle) * speed * delta;
+  if (Math.hypot(x - state.home.x, z - state.home.z) > radius || !walkableForWanderer(x, z)) { state.timer = 0; return; }
+  object.position.x = x; object.position.z = z; object.rotation.y = state.angle + Math.PI;
+}
+function updateWanderers(delta) {
+  wander(merchant, delta, 0.35, 2, true);
+  for (const animal of animals) {
+    wander(animal, delta, 0.65, 3, false);
+    const target = resourceTargets.get(animal.userData.resourceId);
+    if (target) target.center.set(animal.position.x, 0.6, animal.position.z);
+  }
+}
+function closeMerchant() { merchantPanel.hidden = true; }
+function openMerchant() {
+  if (Math.hypot(player.position.x - merchant.position.x, player.position.z - merchant.position.z) > 2.5) {
+    showFarmMessage('떠돌이 상인 가까이에서 E를 눌러 주세요');
+    return;
+  }
+  if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
+  if (playing) pause();
+  closeInventory();
+  merchantStatus.textContent = '필요한 물건을 골라 주세요.';
+  updateGold();
+  merchantPanel.hidden = false;
+}
+document.querySelector('#merchant-close').addEventListener('click', closeMerchant);
+
+const initialTargetIds = targets.map(target => target.id);
+const initialBushIds = berryBushes.map(bush => bush.userData.id);
+const openedChests = new Set();
+const hiddenChests = [];
+const chestPositions = [[-42, -38], [40, -46], [-51, 31], [48, 42], [4, -56], [-58, 8]];
+for (let i = 0; i < chestPositions.length; i++) {
+  const [x, z] = chestPositions[i];
+  const chest = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.65, 0.65), material(0x8b603d));
+  base.position.y = 0.35; chest.add(base);
+  const band = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.68, 0.67), material(0xdcc177));
+  band.position.y = 0.35; chest.add(band);
+  chest.position.set(x, 0, z); chest.userData.chestId = i;
+  scene.add(chest); hiddenChests.push(chest);
+}
+function openNearbyChest() {
+  const chest = hiddenChests.find(item => !openedChests.has(item.userData.chestId) && Math.hypot(item.position.x - player.position.x, item.position.z - player.position.z) < 2);
+  if (!chest) return false;
+  const id = chest.userData.chestId;
+  openedChests.add(id);
+  scene.remove(chest);
+  const reward = id % 2 ? 'star' : 'fang';
+  inventory[reward] += 2;
+  inventory.dust += 2;
+  updateInventory();
+  announceEvent(`🎁 숨겨진 상자 발견! ${inventoryNames[reward]} 2개와 마력 가루 2개를 얻었어요.`, 'gift', 8);
+  saveGame();
+  return true;
+}
+const resourceTargets = new Map(targets.filter(target => ['rock', 'animal'].includes(target.kind)).map(target => [target.id, target]));
+const resourceBushes = new Map(berryBushes.map(bush => [bush.userData.id, bush]));
+const respawnTimes = { rock: 25, animal: 30, bush: 20 };
+function scheduleRespawn(id, kind, seconds = respawnTimes[kind]) {
+  const existing = resourceRespawn.find(entry => entry.id === id);
+  if (existing) { existing.remaining = seconds; return; }
+  resourceRespawn.push({ id, kind, remaining: seconds });
+}
+function restoreResource(entry) {
+  if (entry.kind === 'bush') {
+    const bush = resourceBushes.get(entry.id);
+    if (!bush) return;
+    setBushBerries(bush, true);
+    if (!berryBushes.includes(bush)) { berryBushes.push(bush); scene.add(bush); }
+  } else {
+    const target = resourceTargets.get(entry.id);
+    if (!target || targets.includes(target)) return;
+    if (entry.kind === 'animal') {
+      target.object.position.copy(target.spawnPosition);
+      delete target.object.userData.wander;
+      target.center.set(target.spawnPosition.x, 0.6, target.spawnPosition.z);
+      animals.push(target.object);
+    }
+    targets.push(target); scene.add(target.object);
+  }
+}
+function updateRespawns(delta) {
+  for (let i = resourceRespawn.length - 1; i >= 0; i--) {
+    const entry = resourceRespawn[i];
+    entry.remaining -= delta;
+    if (entry.remaining <= 0) { restoreResource(entry); resourceRespawn.splice(i, 1); }
+  }
+}
+for (const target of resourceTargets.values()) if (target.kind === 'animal') target.spawnPosition = target.object.position.clone();
+const saveKey = 'magic-game-save-v1';
+const saveStatus = document.querySelector('#save-status');
+let saveEnabled = false;
+function saveGame() {
+  if (!saveEnabled) return;
+  const existingTargets = new Set(targets.map(target => target.id));
+  const existingBushes = new Set(berryBushes.filter(bush => bush.userData.hasBerries).map(bush => bush.userData.id));
+  const data = {
+    version: 8, inventory: { ...inventory }, ownedTools: { ...ownedTools }, toolLevels: { ...toolLevels }, workbench, gold, health, harvestCount, merchantLocation, camp, cookingPot, playerLevel, playerExperience, armorLevel, armorEquipped, openedChests: [...openedChests],
+    position: player.position.toArray(), selectedCrop, selectedTool,
+    blocks: [...blocks.values()].map(block => ({ ...block.userData.cell, type: block.userData.type })),
+    removedGround: [...groundOverrides.keys()],
+    plots: farmPlots.map(plot => plot.created ? { x: plot.soil.position.x, z: plot.soil.position.z, key: plot.plant ? plot.cropType.key : null, age: plot.plant ? plot.age : 0 } : plot.plant ? { key: plot.cropType.key, age: plot.age } : null),
+    removedTargets: initialTargetIds.filter(id => !existingTargets.has(id)),
+    removedBushes: initialBushIds.filter(id => !existingBushes.has(id)),
+    respawns: resourceRespawn.map(entry => ({ ...entry }))
+  };
+  try {
+    localStorage.setItem(saveKey, JSON.stringify(data));
+    saveStatus.textContent = '이 브라우저에 자동 저장됐어요.';
+  } catch {
+    saveStatus.textContent = '자동 저장에 실패했어요. 브라우저 저장 공간을 확인해 주세요.';
+    saveEnabled = false;
+  }
+}
+function loadGame() {
+  let data;
+  try {
+    const saved = localStorage.getItem(saveKey);
+    if (!saved) return true;
+    data = JSON.parse(saved);
+    const validCount = value => Number.isSafeInteger(value) && value >= 0 && value <= 1000000;
+  const validBlock = block => block && ['grass', 'wood', 'leaves', 'stone'].includes(block.type) && Number.isInteger(block.x) && Math.abs(block.x) <= 63 && Number.isInteger(block.z) && Math.abs(block.z) <= 63 && Number.isInteger(block.y) && block.y >= 0 && block.y <= 15;
+    if (!data || ![1, 2, 3, 4, 5, 6, 7, 8].includes(data.version) || !data.inventory || !Object.keys(inventory).every(key => ((data.version < 4 && ['salad', 'cookedMeat', 'stew', 'bandage'].includes(key) || data.version < 5 && ['charm', 'tonic'].includes(key) || data.version < 8 && ['dust', 'fang', 'star'].includes(key)) && data.inventory[key] === undefined) || validCount(data.inventory[key])) || (data.ownedTools !== undefined && (!data.ownedTools || !Object.keys(ownedTools).every(key => ((data.version === 1 && key === 'wand' || data.version < 7 && key === 'shovel') && data.ownedTools[key] === undefined) || (Number.isInteger(data.ownedTools[key]) && data.ownedTools[key] >= (data.version === 1 ? 1 : 0) && data.ownedTools[key] <= 99)))) || !validCount(data.gold) || !validCount(data.harvestCount) || !Number.isFinite(data.health) || data.health <= 0 || data.health > 100 || !Array.isArray(data.position) || data.position.length !== 3 || !data.position.every(Number.isFinite) || Math.abs(data.position[0]) > 63 || data.position[1] < -1 || data.position[1] > 100 || Math.abs(data.position[2]) > 63 || !Array.isArray(data.blocks) || data.blocks.length > 10000 || !data.blocks.every(validBlock) || new Set(data.blocks.map(block => blockKey(block.x, block.y, block.z))).size !== data.blocks.length || !Array.isArray(data.plots) || data.plots.length < farmPlots.length || data.plots.length > 1000 || !data.plots.every((plot, index) => { if (index < farmPlots.length && plot === null) return true; if (!plot || (index >= farmPlots.length && (!Number.isInteger(plot.x) || !Number.isInteger(plot.z) || Math.abs(plot.x) > 63 || Math.abs(plot.z) > 63))) return false; return (index >= farmPlots.length && plot.key === null && plot.age === 0) || crops.some(crop => crop.key === plot.key && Number.isFinite(plot.age) && plot.age >= 0 && plot.age <= crop.seconds); }) || !Array.isArray(data.removedTargets) || !data.removedTargets.every(id => initialTargetIds.includes(id)) || !Array.isArray(data.removedBushes) || !data.removedBushes.every(id => initialBushIds.includes(id)) || !Number.isInteger(data.selectedCrop) || data.selectedCrop < 0 || data.selectedCrop >= crops.length || ![null, 'hands', 'wand', 'pickaxe', 'axe', 'hoe', 'basket', 'shovel'].includes(data.selectedTool) || ((data.version >= 2) && (!Array.isArray(data.removedGround) || data.removedGround.length > 16384 || !data.removedGround.every(key => { if (typeof key !== 'string' || !/^-?\d+,-?\d+$/.test(key)) return false; const [x, z] = key.split(',').map(Number); return x >= -groundSize && x < groundSize && z >= -groundSize && z < groundSize; }) || new Set(data.removedGround).size !== data.removedGround.length || !data.ownedTools || (data.selectedTool !== 'hands' && !data.ownedTools[data.selectedTool])) || (data.version >= 3 && (!Number.isInteger(data.merchantLocation) || data.merchantLocation < 0 || data.merchantLocation >= merchantLocations.length))) || (data.version >= 4 && ((data.camp !== null && (!data.camp || !Number.isInteger(data.camp.x) || !Number.isInteger(data.camp.z) || Math.abs(data.camp.x) > 63 || Math.abs(data.camp.z) > 63 || data.camp.y !== 0)) || typeof data.cookingPot !== 'boolean' || (data.cookingPot && !data.camp)))) throw new Error('Invalid save');
+  } catch {
+    saveStatus.textContent = '저장된 게임을 읽지 못했어요. 기존 저장을 덮어쓰지 않습니다.';
+    return false;
+  }
+  if (data.version >= 5 && (typeof data.workbench !== 'boolean' || (data.workbench && !data.camp) || !data.toolLevels || !Object.keys(toolLevels).every(key => (data.version < 7 && key === 'shovel' && data.toolLevels[key] === undefined || Number.isInteger(data.toolLevels[key]) && data.toolLevels[key] >= 0 && data.toolLevels[key] <= 3 && (data.ownedTools[key] > 0 ? data.toolLevels[key] >= 1 : data.toolLevels[key] === 0))))) { saveStatus.textContent = '저장된 게임을 읽지 못했어요. 기존 저장을 덮어쓰지 않습니다.'; return false; }
+  if (data.version >= 8 && (!Number.isInteger(data.playerLevel) || data.playerLevel < 1 || data.playerLevel > 100 || !Number.isInteger(data.playerExperience) || data.playerExperience < 0 || data.playerExperience > 3000 || !Number.isInteger(data.armorLevel) || data.armorLevel < 0 || data.armorLevel > 3 || typeof data.armorEquipped !== 'boolean' || !Array.isArray(data.openedChests) || !data.openedChests.every(id => Number.isInteger(id) && id >= 0 && id < chestPositions.length) || new Set(data.openedChests).size !== data.openedChests.length)) { saveStatus.textContent = '저장된 게임을 읽지 못했어요. 기존 저장을 덮어쓰지 않습니다.'; return false; }
+  if (data.version >= 6 && (!Array.isArray(data.respawns) || !data.respawns.every(entry => entry && ['rock', 'animal', 'bush'].includes(entry.kind) && typeof entry.id === 'string' && Number.isFinite(entry.remaining) && entry.remaining > 0 && entry.remaining <= respawnTimes[entry.kind] && (entry.kind === 'bush' ? resourceBushes.has(entry.id) && data.removedBushes.includes(entry.id) : resourceTargets.get(entry.id)?.kind === entry.kind && data.removedTargets.includes(entry.id))) || new Set(data.respawns.map(entry => entry.id)).size !== data.respawns.length)) { saveStatus.textContent = '저장된 게임을 읽지 못했어요. 기존 저장을 덮어쓰지 않습니다.'; return false; }
+  for (const key of Object.keys(inventory)) inventory[key] = data.inventory[key] ?? 0;
+  if (data.version >= 8) {
+    playerLevel = data.playerLevel;
+    playerExperience = data.playerExperience;
+    armorLevel = data.armorLevel;
+    armorEquipped = data.armorEquipped && armorLevel > 0;
+    for (const id of data.openedChests) { openedChests.add(id); scene.remove(hiddenChests[id]); }
+  }
+  updateProgressDisplay();
+  if (data.version >= 3) for (const key of Object.keys(ownedTools)) ownedTools[key] = data.ownedTools[key] ?? 0;
+  else if (data.version === 1) for (const key of Object.keys(ownedTools)) ownedTools[key] = key === 'shovel' ? 0 : key === 'wand' ? 1 : data.ownedTools?.[key] ?? 1;
+  for (const key of Object.keys(ownedTools)) {
+    const button = document.querySelector(`[data-tool="${key}"]`);
+    button.querySelector('b').textContent = ownedTools[key];
+    button.disabled = ownedTools[key] === 0;
+  }
+  for (const key of Object.keys(toolLevels)) toolLevels[key] = data.version >= 7 ? data.toolLevels[key] : data.version >= 5 ? (data.toolLevels[key] ?? 0) : ownedTools[key] ? 1 : 0;
+  workbench = data.version >= 5 && data.workbench;
+  updateToolLevels();
+  gold = data.gold;
+  health = data.health;
+  harvestCount = data.harvestCount;
+  player.position.fromArray(data.position);
+  player.position.x = THREE.MathUtils.clamp(player.position.x, -63, 62);
+  player.position.z = THREE.MathUtils.clamp(player.position.z, -63, 62);
+  selectedCrop = data.selectedCrop;
+  selectedCropText.textContent = crops[selectedCrop].name;
+  selectedTool = data.version >= 3 ? data.selectedTool : 'hands';
+  selectedQuickSlot = Math.max(0, quickSlots.findIndex(slot => slot.key === selectedTool));
+  const held = selectedTool;
+  for (const [name, model] of Object.entries(heldTools)) model.visible = name === held;
+  for (const button of document.querySelectorAll('[data-tool]')) button.setAttribute('aria-pressed', String(button.dataset.tool === held));
+  document.querySelector('#selected-tool').textContent = selectedTool === 'hands' ? '맨손' : selectedTool === 'wand' ? '마법 지팡이' : tools[selectedTool].name;
+  if (data.version >= 2) {
+    for (const key of data.removedGround) { removedGround.add(key); groundOverrides.set(key, true); }
+    refreshGround();
+  }
+  if (data.version >= 3) { merchantLocation = data.merchantLocation; placeMerchant(); }
+  if (data.version >= 4 && data.camp && Number.isFinite(data.camp.x) && Number.isFinite(data.camp.z) && Math.abs(data.camp.x) <= 63 && Math.abs(data.camp.z) <= 63) { camp = { x: data.camp.x, y: 0, z: data.camp.z }; cookingPot = data.cookingPot === true; showCampModel(); }
+  if (data.version >= 4 && Array.isArray(data.plots) && data.plots.length > farmPlots.length) {
+    const originalPlotCount = farmPlots.length;
+    for (let i = originalPlotCount; i < data.plots.length; i++) {
+      const savedPlot = data.plots[i];
+      if (!savedPlot || !Number.isFinite(savedPlot.x) || !Number.isFinite(savedPlot.z) || Math.abs(savedPlot.x) > 63 || Math.abs(savedPlot.z) > 63) continue;
+      addFarmPlot(savedPlot.x, savedPlot.z, true);
+    }
+  }
+  if (data.version >= 6) for (const entry of data.respawns) { resourceRespawn.push({ ...entry }); }
+  for (const block of blocks.values()) scene.remove(block);
+  blocks.clear();
+  for (const block of data.blocks) addBlock(block.x, block.y, block.z, block.type);
+  data.plots.forEach((plot, index) => { if (plot && plot.key) plantCrop(farmPlots[index], crops.find(crop => crop.key === plot.key), plot.age); });
+  for (let i = targets.length - 1; i >= 0; i--) {
+    if (!data.removedTargets.includes(targets[i].id)) continue;
+    const target = targets[i];
+    scene.remove(target.object);
+    const animalIndex = animals.indexOf(target.object);
+    if (animalIndex !== -1) animals.splice(animalIndex, 1);
+    targets.splice(i, 1);
+  }
+  for (const bush of berryBushes) if (data.removedBushes.includes(bush.userData.id)) setBushBerries(bush, false);
+  if (data.version < 6) {
+    for (const id of data.removedTargets) { const target = resourceTargets.get(id); if (target) scheduleRespawn(id, target.kind); }
+    for (const id of data.removedBushes) scheduleRespawn(id, 'bush');
+  }
+  if (data.version >= 6) for (const id of data.removedBushes) if (!resourceRespawn.some(entry => entry.id === id)) scheduleRespawn(id, 'bush');
+  updateInventory();
+  updateGold();
+  updateHealth();
+  updateBasketBerries();
+  farmStatus.textContent = `밭에 가까이 가서 F · 수확 ${harvestCount}개`;
+  saveStatus.textContent = '저장된 게임을 불러왔어요.';
+  return true;
+}
+
+const keys = new Set();
+const shots = [];
+const shotGeometry = new THREE.SphereGeometry(0.18, 12, 10);
+const shotMaterial = new THREE.MeshBasicMaterial({ color: 0xffb85d });
+const fragments = [];
+let nextWorldEvent = 45 + Math.random() * 30;
+let worldEventWarning = 0;
+const eventAlert = document.querySelector('#event-alert');
+const eventTint = document.querySelector('#event-tint');
+let eventAlertTime = 0;
+let monsterWave = false;
+let nextMonsterId = 0;
+const monsters = [];
+function announceEvent(message, kind = 'danger', seconds = 6) {
+  eventAlert.textContent = message;
+  eventAlert.dataset.kind = kind;
+  eventAlert.hidden = false;
+  eventAlertTime = seconds;
+}
+function spawnMonsterWave() {
+  monsterWave = true;
+  const spawnOffsets = [[5, 0], [-5, 0], [0, 5], [0, -5], [4, 4], [-4, -4], [4, -4], [-4, 4]];
+  const available = spawnOffsets.map(([x, z]) => ({ x: Math.round(player.position.x + x), z: Math.round(player.position.z + z) })).filter(pos => walkableForWanderer(pos.x, pos.z));
+  for (const pos of available.slice(0, 2)) {
+    const monster = new THREE.Group();
+    const tier = Math.min(3, 1 + Math.floor(Math.hypot(pos.x, pos.z) / 35));
+    const body = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65 + tier * 0.1, 0), material([0, 0x744e8e, 0x9e574a, 0x495679][tier]));
+    body.position.y = 0.7; body.castShadow = true; monster.add(body);
+    for (const x of [-0.22, 0.22]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), material(0xffcf7b, { emissive: 0xb85d16, emissiveIntensity: 1 }));
+      eye.position.set(x, 0.8, 0.59); monster.add(eye);
+    }
+    monster.position.set(pos.x, 0, pos.z);
+    scene.add(monster); monsters.push(monster);
+    targets.push({ id: `monster-${nextMonsterId++}`, object: monster, kind: 'monster', tier, hp: tier + 1, maxHp: tier + 1, damage: 8 + tier * 5, experience: tier * 15, drop: tier === 1 ? { dust: 1 } : tier === 2 ? { dust: 2, fang: 1 } : { fang: 2, star: 1 }, center: new THREE.Vector3(pos.x, 0.7, pos.z), radius: 0.7 + tier * 0.1, minY: 0, maxY: 1.8 });
+  }
+  if (!monsters.length) { monsterWave = false; announceEvent('몬스터가 나타날 자리를 찾지 못했어요.', 'gift'); return; }
+  announceEvent(`⚠ 몬스터 ${monsters.length}마리가 나타났어요! 마법 지팡이로 맞서세요.`, 'danger', 10);
+}
+function updateMonsters(delta) {
+  for (const monster of monsters) {
+    const dx = player.position.x - monster.position.x, dz = player.position.z - monster.position.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance > 1 && distance < 18) {
+      const x = monster.position.x + dx / distance * 0.85 * delta;
+      const z = monster.position.z + dz / distance * 0.85 * delta;
+      if (walkableForWanderer(x, z)) { monster.position.x = x; monster.position.z = z; }
+      monster.rotation.y = Math.atan2(dx, dz);
+    }
+    const target = targets.find(item => item.object === monster);
+    if (target) target.center.set(monster.position.x, 0.7, monster.position.z);
+    if (distance < 1.1 && player.position.y < 1.5) damagePlayer(target?.damage || 15);
+  }
+}
+let nextExplorationMonster = 12;
+function updateExplorationMonsters(delta) {
+  nextExplorationMonster -= delta;
+  if (nextExplorationMonster > 0 || monsters.length >= 5) return;
+  nextExplorationMonster = 18;
+  const distance = Math.hypot(player.position.x, player.position.z);
+  if (distance < 20 || monsterWave) return;
+  spawnMonsterWave();
+}
+function hitMonster(index, impact, damage = 1) {
+  const target = targets[index];
+  if (!target || target.kind !== 'monster') return;
+  target.hp = (target.hp ?? 1) - damage;
+  if (target.hp <= 0) destroyTarget(index, impact);
+  else showFarmMessage(`몬스터 체력 ${target.hp} / ${target.maxHp}`);
+}
+function updateWorldEvents(delta) {
+  if (eventAlertTime > 0) { eventAlertTime -= delta; if (eventAlertTime <= 0) eventAlert.hidden = true; }
+  if (worldEventWarning > 0) {
+    worldEventWarning -= delta;
+    if (worldEventWarning <= 0) {
+      eventTint.hidden = true;
+      if (nearCamp()) { showFarmMessage('모닥불 근처에서 찬바람을 피했어요!'); announceEvent('🔥 모닥불 덕분에 찬바람을 피했어요!', 'gift'); }
+      else if (inventory.charm > 0) { inventory.charm--; updateInventory(); showFarmMessage('방한 부적이 찬바람을 막았어요!'); announceEvent('🛡️ 방한 부적이 찬바람을 막았어요!', 'gift'); saveGame(); }
+      else { damagePlayer(10, true); showFarmMessage('찬바람에 체력이 10 줄었어요. 모닥불 근처는 안전해요'); announceEvent('❄ 찬바람에 체력이 10 줄었어요!'); }
+      nextWorldEvent = 60 + Math.random() * 30;
+    }
+    return;
+  }
+  nextWorldEvent -= delta;
+  if (nextWorldEvent > 0) return;
+  const event = Math.random();
+  if (event < 0.34) {
+    inventory.leaves += 2; updateInventory(); showFarmMessage('바람이 잎 2개를 가져왔어요!'); saveGame();
+    announceEvent('🍃 바람이 잎 2개를 가져왔어요!', 'gift');
+    nextWorldEvent = 60 + Math.random() * 30;
+  } else if (event < 0.67) {
+    worldEventWarning = 10;
+    eventTint.hidden = false;
+    announceEvent('❄ 찬바람이 불어와요! 10초 안에 모닥불로 피하세요!', 'danger', 10);
+    showFarmMessage('찬바람이 불어와요! 10초 안에 모닥불로 피하세요');
+    farmMessageTime = 10;
+  } else {
+    if (!monsterWave) spawnMonsterWave();
+    nextWorldEvent = 60 + Math.random() * 30;
+  }
+}
+const fragmentGeometry = new THREE.DodecahedronGeometry(0.18, 0);
+const raycaster = new THREE.Raycaster();
+let yaw = 0;
+let pitch = 0.22;
+let verticalSpeed = 0;
+let grounded = true;
+let lastShot = 0;
+let playing = false;
+const clock = new THREE.Clock();
+const direction = new THREE.Vector3();
+const cameraTarget = new THREE.Vector3();
+
+function cast() {
+  const now = performance.now();
+  if (now - lastShot < Math.max(120, 280 - (toolLevels.wand - 1) * 70)) return;
+  lastShot = now;
+  const sphere = new THREE.Mesh(shotGeometry, shotMaterial);
+  player.rotation.y = yaw + Math.PI;
+  player.updateMatrixWorld(true);
+  staffMuzzle.getWorldPosition(sphere.position);
+  camera.getWorldDirection(direction);
+  raycaster.set(camera.position, direction);
+  const hit = raycaster.intersectObjects(targets.map(target => target.object), true)[0];
+  const groundDistance = direction.y < 0 ? -camera.position.y / direction.y : Infinity;
+  const aimDistance = Math.min(hit ? hit.distance : Infinity, groundDistance, 100);
+  const aimPoint = camera.position.clone().addScaledVector(direction, aimDistance);
+  direction.subVectors(aimPoint, sphere.position).normalize();
+  const light = new THREE.PointLight(0xff9148, 8, 4);
+  sphere.add(light);
+  scene.add(sphere);
+  shots.push({ sphere, velocity: direction.clone().multiplyScalar(15 + Math.max(0, toolLevels.wand - 1) * 3), life: 2.5 });
+}
+
+function destroyTarget(index, impact) {
+  const target = targets[index];
+  targets.splice(index, 1);
+  scene.remove(target.object);
+  if (target.kind === 'monster') {
+    const monsterIndex = monsters.indexOf(target.object);
+    if (monsterIndex !== -1) monsters.splice(monsterIndex, 1);
+    target.object.traverse(child => { if (child.isMesh) { child.geometry.dispose(); child.material.dispose(); } });
+    const drops = target.drop || { dust: 1 };
+    for (const [item, count] of Object.entries(drops)) inventory[item] += count;
+    gainExperience(target.experience || 10);
+    updateInventory();
+    showFarmMessage(`몬스터를 물리쳤어요! 경험치 +${target.experience || 10}`);
+    if (!monsters.length && monsterWave) { monsterWave = false; announceEvent('✨ 몬스터를 모두 물리쳤어요!', 'gift'); }
+    return;
+  }
+  if (target.kind === 'rock' || target.kind === 'animal') scheduleRespawn(target.id, target.kind);
+  if (target.kind === 'animal') {
+    const animalIndex = animals.indexOf(target.object);
+    if (animalIndex !== -1) animals.splice(animalIndex, 1);
+    inventory.meat++;
+    updateInventory();
+    showFarmMessage('야생동물을 사냥해 고기를 얻었어요');
+    saveGame();
+    return;
+  }
+  if (target.kind !== 'rock') target.object.traverse(child => { if (child.isMesh && child.geometry !== worldWoodGeometry && !worldLeavesGeometries.includes(child.geometry)) child.geometry.dispose(); });
+  for (let i = 0; i < 12; i++) {
+    const color = i % 3 === 0 ? shotMaterial : target.kind === 'tree' ? leavesMaterials[i % leavesMaterials.length] : rockMaterial;
+    const piece = new THREE.Mesh(fragmentGeometry, color);
+    piece.position.copy(impact);
+    piece.scale.setScalar(0.5 + Math.random());
+    scene.add(piece);
+    fragments.push({ piece, velocity: new THREE.Vector3((Math.random() - 0.5) * 5, 2 + Math.random() * 4, (Math.random() - 0.5) * 5), life: 0.7 + Math.random() * 0.6 });
+  }
+  saveGame();
+}
+
+function findHit(start, end) {
+  const line = new THREE.Vector2(end.x - start.x, end.z - start.z);
+  const lengthSquared = line.lengthSq();
+  let nearest = -1;
+  let nearestTime = Infinity;
+  for (let i = 0; i < targets.length; i++) {
+    const target = targets[i];
+    const offset = new THREE.Vector2(target.center.x - start.x, target.center.z - start.z);
+    const t = lengthSquared ? THREE.MathUtils.clamp(offset.dot(line) / lengthSquared, 0, 1) : 0;
+    const x = start.x + line.x * t - target.center.x;
+    const z = start.z + line.y * t - target.center.z;
+    const y = THREE.MathUtils.lerp(start.y, end.y, t);
+    if (x * x + z * z <= (target.radius + 0.18) ** 2 && y >= target.minY - 0.18 && y <= target.maxY + 0.18 && t < nearestTime) {
+      nearest = i;
+      nearestTime = t;
+    }
+  }
+  return nearest;
+}
+
+function editBlock(place) {
+  if (!place) { useSelectedTool(); return; }
+  camera.updateMatrixWorld();
+  scene.updateMatrixWorld();
+  camera.getWorldDirection(direction);
+  raycaster.set(camera.position, direction);
+  const hit = raycaster.intersectObjects([...blocks.values(), groundMesh], false).find(candidate => candidate.point.distanceTo(player.position.clone().add(new THREE.Vector3(0, 1, 0))) <= 7);
+  if (!hit) return;
+  if (hit.object.userData.ground) {
+    const cell = hit.object.userData.cells[hit.instanceId];
+    if (!place && cell && removeGround(cell.x, cell.z)) { inventory.grass++; updateInventory(); saveGame(); }
+    if (place && cell) {
+      const normal = hit.face.normal;
+      const x = cell.x + (Math.abs(normal.y) < 0.5 ? Math.round(normal.x) : 0);
+      const z = cell.z + (Math.abs(normal.y) < 0.5 ? Math.round(normal.z) : 0);
+      const y = Math.abs(normal.y) < 0.5 ? -1 : 0;
+      if (y < -1 || y > 15 || Math.abs(x) > 63 || Math.abs(z) > 63 || (Math.abs(player.position.x - x) < 0.85 && Math.abs(player.position.z - z) < 0.85 && player.position.y < y + 1 && player.position.y + 2 > y)) return;
+      if (inventory.grass === 0) { showFarmMessage('놓을 흙 블록이 없어요. 먼저 흙 블록을 부숴 주세요'); return; }
+      if (addBlock(x, y, z)) { inventory.grass--; updateInventory(); saveGame(); }
+    }
+    return;
+  }
+  const cell = hit.object.userData.cell;
+  if (!place) {
+    blocks.delete(blockKey(cell.x, cell.y, cell.z));
+    scene.remove(hit.object);
+    inventory[hit.object.userData.type]++;
+    updateInventory();
+    saveGame();
+    return;
+  }
+  const normal = hit.face.normal;
+  const x = cell.x + Math.round(normal.x);
+  const y = cell.y + Math.round(normal.y);
+  const z = cell.z + Math.round(normal.z);
+  if (y < -1 || y > 15 || Math.abs(x) > 63 || Math.abs(z) > 63) return;
+  if (Math.abs(player.position.x - x) < 0.85 && Math.abs(player.position.z - z) < 0.85 && player.position.y < y + 1 && player.position.y + 2 > y) return;
+  if (inventory.grass === 0) { showFarmMessage('놓을 흙 블록이 없어요. 먼저 흙 블록을 부숴 주세요'); return; }
+  if (addBlock(x, y, z)) { inventory.grass--; updateInventory(); saveGame(); }
+}
+
+const tools = {
+  pickaxe: { name: '곡괭이', kinds: ['rock'], blocks: ['stone'], reward: 'stone' },
+  axe: { name: '도끼', kinds: ['tree'], blocks: ['wood', 'leaves'], reward: 'wood' },
+  hoe: { name: '괭이', kinds: [], blocks: [] },
+  shovel: { name: '삽', kinds: [], blocks: ['grass'] },
+  basket: { name: '채집 바구니' }
+};
+let handTarget = '';
+let handHits = 0;
+function handProgress(target) {
+  if (handTarget !== target) { handTarget = target; handHits = 0; }
+  handHits++;
+  if (handHits < 3) { showFarmMessage(`맨손 채집 ${handHits} / 3회`); return false; }
+  handTarget = ''; handHits = 0;
+  return true;
+}
+function useSelectedTool() {
+  if (selectedTool === 'hands') {
+    camera.updateMatrixWorld();
+    scene.updateMatrixWorld();
+    camera.getWorldDirection(direction);
+    raycaster.set(camera.position, direction);
+    const hit = raycaster.intersectObjects([...blocks.values(), groundMesh, ...targets.map(target => target.object)], true).find(candidate => candidate.point.distanceTo(player.position.clone().add(new THREE.Vector3(0, 1, 0))) <= 7);
+    if (!hit) { showFarmMessage('나무나 돌, 땅을 가까이서 바라보고 클릭해 주세요'); return; }
+    if (hit.object === groundMesh) {
+      const cell = groundMesh.userData.cells[hit.instanceId];
+      if (cell && handProgress(`ground:${cell.x},${cell.z}`) && removeGround(cell.x, cell.z)) { inventory.grass++; updateInventory(); showFarmMessage('흙 블록을 얻었어요'); saveGame(); }
+      return;
+    }
+    let root = hit.object;
+    while (root.parent && root.parent !== scene) root = root.parent;
+    if (root.userData.cell && ['wood', 'stone', 'leaves'].includes(root.userData.type)) {
+      const cell = root.userData.cell;
+      if (!handProgress(`block:${cell.x},${cell.y},${cell.z}`)) return;
+      blocks.delete(blockKey(cell.x, cell.y, cell.z));
+      scene.remove(root);
+      inventory[root.userData.type]++;
+    } else {
+      const monsterIndex = targets.findIndex(target => target.object === root && target.kind === 'monster');
+      if (monsterIndex >= 0) { hitMonster(monsterIndex, hit.point, 1); return; }
+      const index = targets.findIndex(target => target.object === root && ['tree', 'rock'].includes(target.kind));
+      if (index < 0) { showFarmMessage('맨손으로 나무와 돌을 모을 수 있어요'); return; }
+      if (!handProgress(`target:${targets[index].id}`)) return;
+      const reward = targets[index].kind === 'tree' ? 'wood' : 'stone';
+      destroyTarget(index, hit.point);
+      inventory[reward]++;
+    }
+    updateInventory();
+    showFarmMessage('재료를 얻었어요. I를 눌러 도구를 만들어 보세요');
+    saveGame();
+    return;
+  }
+  if (selectedTool === 'wand') { cast(); return; }
+  if (selectedTool === 'basket') { gatherBerry(); return; }
+  camera.updateMatrixWorld();
+  scene.updateMatrixWorld();
+  camera.getWorldDirection(direction);
+  raycaster.set(camera.position, direction);
+  const objects = [...targets.map(target => target.object), ...blocks.values(), groundMesh];
+  const hit = raycaster.intersectObjects(objects, true).find(candidate => candidate.point.distanceTo(player.position.clone().add(new THREE.Vector3(0, 1, 0))) <= 7);
+  if (!hit) { showFarmMessage(`${tools[selectedTool].name}을 쓸 곳을 가까이서 바라봐 주세요`); return; }
+  if (hit.object === groundMesh) {
+    if (selectedTool === 'hoe') {
+      const cell = groundMesh.userData.cells[hit.instanceId];
+      if (cell && hit.face.normal.y >= 0.5) {
+        if (farmPlots.length >= 1000 || blocks.has(blockKey(cell.x, 0, cell.z)) || (camp && camp.x === cell.x && camp.z === cell.z) || farmPlots.some(plot => Math.abs(plot.soil.position.x - cell.x) < 1 && Math.abs(plot.soil.position.z - cell.z) < 1)) { showFarmMessage('여기에는 밭을 만들 수 없어요'); return; }
+        addFarmPlot(cell.x, cell.z, true); showFarmMessage('괭이로 밭을 만들었어요! F로 씨앗을 심으세요'); saveGame(); return;
+      }
+    }
+    if (selectedTool !== 'shovel') { showFarmMessage('삽으로 땅을 파거나 괭이로 밭을 만들어 보세요'); return; }
+    const cell = groundMesh.userData.cells[hit.instanceId];
+    if (cell && removeGround(cell.x, cell.z)) { inventory.grass += 1 + Math.max(1, toolLevels.shovel); updateInventory(); showFarmMessage('삽으로 흙을 얻었어요'); saveGame(); }
+    return;
+  }
+  let root = hit.object;
+  while (root.parent && root.parent !== scene) root = root.parent;
+  if (root.userData.cell) {
+    if (!tools[selectedTool].blocks.includes(root.userData.type)) { showFarmMessage(`${tools[selectedTool].name}은 ${selectedTool === 'pickaxe' ? '돌' : selectedTool === 'shovel' ? '흙' : '알맞은 블록'}만 다룰 수 있어요`); return; }
+    const cell = root.userData.cell;
+    blocks.delete(blockKey(cell.x, cell.y, cell.z));
+    scene.remove(root);
+    inventory[root.userData.type] += 1 + Math.max(1, toolLevels[selectedTool]);
+    saveGame();
+  } else {
+    const targetIndex = targets.findIndex(target => target.object === root);
+    if (targetIndex < 0 || !tools[selectedTool].kinds.includes(targets[targetIndex].kind)) { showFarmMessage(`${tools[selectedTool].name}에 맞는 대상이 아니에요`); return; }
+    destroyTarget(targetIndex, hit.point);
+    inventory[tools[selectedTool].reward] += 1 + Math.max(1, toolLevels[selectedTool]);
+  }
+  updateInventory();
+  showFarmMessage(`${tools[selectedTool].name}으로 재료를 얻었어요`);
+  saveGame();
+}
+
+function closeInventory() {
+  inventoryPanel.hidden = true;
+  inventoryToggle.setAttribute('aria-expanded', 'false');
+  inventoryToggle.textContent = '열기';
+}
+function openInventory() {
+  if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
+  if (playing) pause();
+  closeMerchant();
+  inventoryPanel.hidden = false;
+  inventoryToggle.setAttribute('aria-expanded', 'true');
+  inventoryToggle.textContent = '닫기';
+}
+inventoryToggle.addEventListener('click', () => { if (inventoryPanel.hidden) openInventory(); else closeInventory(); });
+document.querySelector('#inventory-close').addEventListener('click', closeInventory);
+for (const button of document.querySelectorAll('[data-tool]')) {
+  button.addEventListener('click', () => {
+    const chosen = button.dataset.tool;
+    if (chosen !== 'hands' && !ownedTools[chosen]) return;
+    selectQuickSlot(quickSlots.findIndex(slot => slot.key === chosen));
+    closeInventory();
+  });
+}
+
+function pause() {
+  playing = false;
+  keys.clear();
+  overlay.hidden = false;
+  startButton.firstChild.textContent = '마법 연습 계속하기 ';
+  saveGame();
+}
+startButton.addEventListener('click', () => {
+  closeInventory();
+  closeMerchant();
+  playing = true;
+  overlay.hidden = true;
+  errorText.textContent = '';
+  if (renderer.domElement.requestPointerLock) {
+    const request = renderer.domElement.requestPointerLock();
+    if (request && typeof request.catch === 'function') request.catch(() => {});
+  }
+});
+document.addEventListener('pointerlockchange', () => {
+  if (playing && document.pointerLockElement !== renderer.domElement) pause();
+});
+let lastMouse = null;
+document.addEventListener('mousemove', event => {
+  if (!playing) return;
+  const locked = document.pointerLockElement === renderer.domElement;
+  const dx = locked ? event.movementX : lastMouse ? event.clientX - lastMouse.x : 0;
+  const dy = locked ? event.movementY : lastMouse ? event.clientY - lastMouse.y : 0;
+  lastMouse = { x: event.clientX, y: event.clientY };
+  yaw -= dx * 0.0025;
+  pitch = THREE.MathUtils.clamp(pitch + dy * 0.002, -0.55, 0.65);
+});
+document.addEventListener('mousedown', event => {
+  if (!playing || (document.pointerLockElement !== renderer.domElement && event.target !== renderer.domElement)) return;
+  if (event.button === 0) {
+    if (event.shiftKey) editBlock(false);
+    else if (!useQuickItem()) useSelectedTool();
+  } else if (event.button === 2) {
+    editBlock(true);
+  }
+});
+renderer.domElement.addEventListener('contextmenu', event => event.preventDefault());
+document.addEventListener('keydown', event => {
+  if (event.code === 'Escape' && !merchantPanel.hidden) { closeMerchant(); return; }
+  if (event.code === 'KeyI' && !event.repeat && overlay.hidden) { openInventory(); return; }
+  if (event.code === 'KeyI' && !event.repeat && !inventoryPanel.hidden) { closeInventory(); return; }
+  if (!playing) return;
+  if (event.code === 'KeyE' && !event.repeat) { if (!openNearbyChest()) openMerchant(); return; }
+  if (event.code === 'Escape') {
+    if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
+    pause();
+    return;
+  }
+  if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(event.code)) event.preventDefault();
+  keys.add(event.code);
+  if (event.code === 'Space' && !event.repeat && grounded) { verticalSpeed = 7; grounded = false; }
+  if (event.code === 'KeyF' && !event.repeat) { if (ownedTools.hoe) useFarm(); else showFarmMessage('먼저 괭이를 만들어 주세요'); }
+  if (event.code === 'KeyG' && !event.repeat) { if (ownedTools.basket) gatherBerry(); else showFarmMessage('먼저 채집 바구니를 만들어 주세요'); }
+  if (event.code === 'KeyC' && !event.repeat) { selectCrop((selectedCrop + 1) % crops.length); saveGame(); }
+  if (!event.repeat && /^Digit[1-9]$/.test(event.code)) { event.preventDefault(); selectQuickSlot(Number(event.code.slice(-1)) - 1); }
+});
+document.addEventListener('keyup', event => keys.delete(event.code));
+window.addEventListener('blur', () => { if (playing) pause(); });
+window.addEventListener('pagehide', saveGame);
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+saveEnabled = loadGame();
+let saveElapsed = 0;
+function animate() {
+  const delta = Math.min(clock.getDelta(), 0.05);
+  if (playing) {
+    updateRespawns(delta);
+    updateWanderers(delta);
+    updateMonsters(delta);
+    updateExplorationMonsters(delta);
+    updateWorldEvents(delta);
+    saveElapsed += delta;
+    if (farmMessageTime > 0) {
+      farmMessageTime -= delta;
+      if (farmMessageTime <= 0) farmStatus.textContent = `밭에 가까이 가서 F · 수확 ${harvestCount}개`;
+    }
+    for (const plot of farmPlots) {
+      if (!plot.plant || plot.grown) continue;
+      plot.age = Math.min(plot.age + delta, plot.cropType.seconds);
+      plot.plant.scale.setScalar(0.38 + 0.62 * plot.age / plot.cropType.seconds);
+      if (plot.age >= plot.cropType.seconds) { plot.grown = true; plot.crop.visible = true; }
+    }
+    const forward = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
+    const sideways = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
+    if (forward || sideways) {
+      const angle = Math.atan2(sideways, forward);
+      const moveYaw = yaw - angle;
+      const moveX = -Math.sin(moveYaw) * 5 * delta;
+      const moveZ = -Math.cos(moveYaw) * 5 * delta;
+      const canMove = (x, z) => ![...blocks.values()].some(block => Math.abs(x - block.position.x) < 0.8 && Math.abs(z - block.position.z) < 0.8 && player.position.y < block.position.y + 0.5 - 0.01 && player.position.y + 1.8 > block.position.y - 0.5);
+      const nextX = THREE.MathUtils.clamp(player.position.x + moveX, -63, 62);
+      const nextZ = THREE.MathUtils.clamp(player.position.z + moveZ, -63, 62);
+      if (canMove(nextX, player.position.z)) player.position.x = nextX;
+      if (canMove(player.position.x, nextZ)) player.position.z = nextZ;
+      player.rotation.y = moveYaw + Math.PI;
+    }
+    const previousY = player.position.y;
+    verticalSpeed -= 18 * delta;
+    player.position.y += verticalSpeed * delta;
+    grounded = false;
+    if (verticalSpeed <= 0) {
+      const gx = Math.round(player.position.x), gz = Math.round(player.position.z);
+      let floor = groundExists(gx, gz) ? 0 : -1;
+      for (const block of blocks.values()) {
+        const top = block.position.y + 0.5;
+        if (Math.abs(player.position.x - block.position.x) < 0.8 && Math.abs(player.position.z - block.position.z) < 0.8 && top <= previousY + 0.01 && top >= player.position.y) floor = Math.max(floor, top);
+      }
+      if (player.position.y <= floor) { player.position.y = floor; verticalSpeed = 0; grounded = true; }
+    }
+    damageCooldown = Math.max(0, damageCooldown - delta);
+    for (const animal of animals) {
+      if (Math.hypot(player.position.x - animal.position.x, player.position.z - animal.position.z) < 1 && player.position.y < 1.3) damagePlayer(20);
+    }
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const shot = shots[i];
+      const previous = shot.sphere.position.clone();
+      shot.sphere.position.addScaledVector(shot.velocity, delta);
+      shot.life -= delta;
+      const hit = findHit(previous, shot.sphere.position);
+      if (hit !== -1) {
+        if (targets[hit].kind === 'monster') hitMonster(hit, shot.sphere.position, Math.max(1, toolLevels.wand));
+        else destroyTarget(hit, shot.sphere.position);
+      }
+      if (hit !== -1 || shot.life <= 0 || shot.sphere.position.y < 0) { scene.remove(shot.sphere); shots.splice(i, 1); }
+    }
+    for (let i = fragments.length - 1; i >= 0; i--) {
+      const fragment = fragments[i];
+      fragment.velocity.y -= 12 * delta;
+      fragment.piece.position.addScaledVector(fragment.velocity, delta);
+      fragment.piece.rotation.x += delta * 5;
+      fragment.piece.rotation.z += delta * 4;
+      fragment.life -= delta;
+      fragment.piece.scale.multiplyScalar(Math.max(0, 1 - delta));
+      if (fragment.life <= 0 || fragment.piece.position.y < 0) { scene.remove(fragment.piece); fragments.splice(i, 1); }
+    }
+  }
+  cameraTarget.set(player.position.x, player.position.y + 1.4, player.position.z);
+  const distance = 5.6;
+  camera.position.set(cameraTarget.x + Math.sin(yaw) * Math.cos(pitch) * distance, cameraTarget.y + Math.sin(pitch) * distance + 0.8, cameraTarget.z + Math.cos(yaw) * Math.cos(pitch) * distance);
+  camera.lookAt(cameraTarget);
+  if (playing && saveElapsed >= 2) { saveElapsed = 0; saveGame(); }
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+animate();

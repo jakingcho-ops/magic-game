@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>작은 마법 연습장</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" aria-label="작은 마법 연습장">
+    <div id="scene"></div>
+    <div class="hud">
+      <div class="brand"><span class="brand-icon">✦</span><span>작은 마법 연습장<small>SMALL MAGIC PRACTICE</small></span></div>
+      <div class="spell"><span class="spell-icon">✺</span><span><small>선택한 도구</small><span id="selected-tool">맨손</span></span></div>
+    </div>
+    <section class="health" aria-label="체력">
+      <div class="health-label"><strong>♥ 체력</strong><span id="health-text">100 / 100</span></div>
+      <div class="health-track" role="progressbar" aria-label="체력" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="health-fill" class="health-fill"></div></div>
+      <div id="player-level" class="player-level">레벨 1 · 경험치 0 / 30</div><div id="armor-display" class="player-level">갑옷 없음</div>
+    </section>
+    <div class="crosshair" aria-hidden="true">✧</div>
+    <div id="event-alert" class="event-alert" role="status" aria-live="polite" hidden></div>
+    <div id="event-tint" class="event-tint" aria-hidden="true" hidden></div>
+    <section class="inventory" aria-label="가방">
+      <strong>가방 <button id="inventory-toggle" type="button" aria-expanded="false">열기</button></strong>
+      <div class="inventory-items">
+        <span>🌱 씨앗 <b id="inventory-seeds">9</b></span>
+        <span>🌾 밀 <b id="inventory-crop">0</b></span>
+        <span>🥕 당근 <b id="inventory-carrot">0</b></span>
+        <span>🍅 토마토 <b id="inventory-tomato">0</b></span>
+        <span>🫐 열매 <b id="inventory-berry">0</b></span>
+        <span>🧪 물약 <b id="inventory-potion">0</b></span>
+        <span>🍖 고기 <b id="inventory-meat">0</b></span>
+        <span>🟩 흙 블록 <b id="inventory-grass">0</b></span>
+        <span>🪵 나무 <b id="inventory-wood">0</b></span>
+        <span>🍃 잎 <b id="inventory-leaves">0</b></span>
+        <span>🪨 돌 <b id="inventory-stone">0</b></span>
+        <span>🥗 샐러드 <b id="inventory-salad">0</b></span>
+        <span>🍗 구운 고기 <b id="inventory-cookedMeat">0</b></span>
+        <span>🍲 수프 <b id="inventory-stew">0</b></span>
+        <span>🩹 붕대 <b id="inventory-bandage">0</b></span>
+        <span>🛡️ 방한 부적 <b id="inventory-charm">0</b></span>
+        <span>🧴 응급약 <b id="inventory-tonic">0</b></span>
+        <span>✨ 마력 가루 <b id="inventory-dust">0</b></span>
+        <span>🦴 송곳니 <b id="inventory-fang">0</b></span>
+        <span>💎 별 조각 <b id="inventory-star">0</b></span>
+      </div>
+    </section>
+    <section id="inventory-panel" class="inventory-panel" hidden aria-label="인벤토리 창">
+      <div class="inventory-panel-head"><h2>인벤토리</h2><button id="inventory-close" type="button">닫기</button></div>
+      <p>모험 중 모은 물건</p>
+      <div id="inventory-grid" class="inventory-grid"></div>
+      <div class="shop"><h3>물건 판매</h3><p>보유 금화: <strong id="gold-count">20</strong>개</p><div class="shop-list"><button type="button" data-sell="crop">🌾 밀 팔기 · 8금화</button><button type="button" data-sell="carrot">🥕 당근 팔기 · 10금화</button><button type="button" data-sell="tomato">🍅 토마토 팔기 · 12금화</button><button type="button" data-sell="berry">🫐 열매 팔기 · 4금화</button><button type="button" data-sell="meat">🍖 고기 팔기 · 12금화</button></div><p id="shop-status" role="status" aria-live="polite">물건을 하나씩 팔 수 있어요.</p></div>
+      <div class="recipe-book"><h3>📖 레시피 북</h3><p>만들고 싶은 종류를 골라 보세요.</p>
+        <div class="recipe-categories" role="group" aria-label="레시피 종류"><button type="button" data-recipe-category="tools" aria-pressed="true">⛏️ 도구</button><button type="button" data-recipe-category="upgrade" aria-pressed="false">⚒️ 강화</button><button type="button" data-recipe-category="armor" aria-pressed="false">🛡️ 갑옷</button><button type="button" data-recipe-category="cooking" aria-pressed="false">🍲 요리</button><button type="button" data-recipe-category="camp" aria-pressed="false">🔥 야영</button><button type="button" data-recipe-category="recovery" aria-pressed="false">🧪 회복</button></div>
+        <section class="recipe-page" data-recipe-page="armor" hidden><h4>갑옷 제작과 착용</h4><p>잎 갑옷을 만들면 자동으로 착용해요. 작업대 근처에서 3단계까지 강화할 수 있어요.</p><div class="shop-list"><button type="button" id="craft-armor">🛡️ 잎 갑옷 · 잎 5 + 나무 2</button><button type="button" id="upgrade-armor">⚒️ 갑옷 강화</button><button type="button" id="toggle-armor">갑옷 입기 / 벗기</button></div><p>2단계: 돌 4 + 송곳니 2 / 3단계: 돌 6 + 별 조각 1</p><p id="armor-status" role="status" aria-live="polite">갑옷이 없어요.</p></section>
+        <section class="recipe-page" data-recipe-page="tools"><h4>도구 레시피</h4><p>나무와 돌, 잎을 모아 도구를 만드세요.</p><div class="shop-list"><button type="button" data-craft-tool="wand">🪄 마법 지팡이 · 나무 2 + 돌 1</button><button type="button" data-craft-tool="pickaxe">⛏️ 곡괭이 · 나무 2 + 돌 3</button><button type="button" data-craft-tool="axe">🪓 도끼 · 나무 2 + 돌 3</button><button type="button" data-craft-tool="hoe">🔨 괭이 · 나무 2 + 돌 2</button><button type="button" data-craft-tool="shovel">🪏 삽 · 나무 2 + 돌 1</button><button type="button" data-craft-tool="basket">🧺 바구니 · 나무 1 + 잎 3</button></div></section>
+        <section class="recipe-page" data-recipe-page="upgrade" hidden><h4>도구 강화 제작 트리</h4><p>모닥불 → 작업대 → 기본 도구 → 튼튼한 도구 → 장인 도구. 작업대 가까이에서 강화해요.</p><div class="shop-list"><button type="button" id="craft-workbench">⚒️ 작업대 · 나무 3 + 돌 2 + 잎 1</button><button type="button" data-upgrade-tool="pickaxe">⛏️ 곡괭이 강화</button><button type="button" data-upgrade-tool="axe">🪓 도끼 강화</button><button type="button" data-upgrade-tool="hoe">🔨 괭이 강화</button><button type="button" data-upgrade-tool="shovel">🪏 삽 강화</button><button type="button" data-upgrade-tool="basket">🧺 바구니 강화</button><button type="button" data-upgrade-tool="wand">🪄 지팡이 강화</button></div><p>1→2단계: 나무 2 + 돌 3 + 잎 1 / 2→3단계: 나무 4 + 돌 5 + 잎 3</p><p>곡괭이·도끼·괭이·삽·바구니는 강화할수록 더 많은 재료를 얻고, 지팡이는 발사가 빨라져요.</p><p id="upgrade-status" role="status" aria-live="polite">먼저 모닥불과 작업대를 만드세요.</p></section>
+        <section class="recipe-page" data-recipe-page="cooking" hidden><h4>요리 레시피</h4><p>고기는 모닥불 근처에서 굽고, 수프는 모닥불과 냄비가 필요해요.</p><div class="shop-list"><button type="button" data-make="salad">🥗 잎 샐러드 · 잎 2 + 열매 1</button><button type="button" data-eat="salad">🥗 샐러드 먹기 · 체력 +25</button><button type="button" data-make="cookedMeat">🍗 구운 고기 · 고기 1 + 나무 1</button><button type="button" data-eat="cookedMeat">🍗 고기 먹기 · 체력 +35</button><button type="button" data-make="stew">🍲 채소 수프 · 당근 1 + 토마토 1 + 잎 1</button><button type="button" data-eat="stew">🍲 수프 먹기 · 체력 +45</button></div></section>
+        <section class="recipe-page" data-recipe-page="camp" hidden><h4>야영 레시피</h4><p>모닥불을 만든 자리가 베이스캠프가 돼요.</p><div class="shop-list"><button type="button" id="craft-camp">🔥 모닥불 설치 · 나무 2 + 돌 2 + 잎 1</button><button type="button" id="craft-pot">🍲 요리 냄비 제작 · 돌 2 + 나무 1</button></div></section>
+        <section class="recipe-page" data-recipe-page="recovery" hidden><h4>회복 레시피</h4><p>🧪 회복 물약: 열매 2개 → 체력 40 회복</p><div class="shop-list"><button id="craft-potion" type="button">물약 만들기</button><button id="use-potion" type="button">물약 마시기</button><button type="button" data-make="bandage">🩹 잎 붕대 · 잎 2</button><button type="button" data-eat="bandage">🩹 붕대 사용 · 체력 +20</button><button type="button" id="use-tonic">🧴 응급약 마시기 · 체력 +70</button></div></section>
+        <p id="crafting-status" role="status" aria-live="polite">재료를 모아 만들어 보세요.</p><p id="camp-status" role="status" aria-live="polite"></p>
+      </div>
+      <div class="tools"><h3>도구</h3><div class="tool-list"><button type="button" data-tool="hands" aria-pressed="true">✋ 맨손 <b>∞</b></button><button type="button" data-tool="wand" aria-pressed="false" disabled>🪄 마법 지팡이 <b>0</b></button><button type="button" data-tool="pickaxe" aria-pressed="false" disabled>⛏️ 곡괭이 <b>0</b></button><button type="button" data-tool="axe" aria-pressed="false" disabled>🪓 도끼 <b>0</b></button><button type="button" data-tool="hoe" aria-pressed="false" disabled>🔨 괭이 <b>0</b></button><button type="button" data-tool="shovel" aria-pressed="false" disabled>🪏 삽 <b>0</b></button><button type="button" data-tool="basket" aria-pressed="false" disabled>🧺 채집 바구니 <b>0</b></button></div><p class="tool-note">맨손은 세 번 두드려 채집해요. 맞는 도구를 쓰면 한 번에 더 많이 얻어요.</p></div>
+    </section>
+    <section id="merchant-panel" class="inventory-panel" hidden aria-label="떠돌이 상인">
+      <div class="inventory-panel-head"><h2>떠돌이 상인</h2><button id="merchant-close" type="button">닫기</button></div>
+      <p>보유 금화: <strong id="merchant-gold">20</strong>개</p>
+      <div class="shop-list"><button type="button" data-buy="charm">🛡️ 방한 부적 · 25금화</button><button type="button" data-buy="tonic">🧴 응급약 · 18금화</button></div><p>방한 부적은 찬바람을 한 번 막아요. 응급약은 체력을 70 회복해요.</p>
+      <p id="merchant-status" role="status" aria-live="polite">필요한 물건을 골라 주세요.</p>
+    </section>
+    <div id="farm-status" class="farm-status" role="status">시작 지점 오른쪽 밭에 가까이 가서 F · 수확 0개</div>
+    <div class="crop-selection">심을 작물: <strong id="selected-crop">밀</strong> · C 작물 바꾸기</div>
+    <div class="instructions"><span><b>W A S D</b> 이동</span><span><b>SPACE</b> 점프</span><span><b>마우스</b> 시점</span><span><b>왼쪽 클릭</b> 선택 항목 사용</span><span><b>괭이</b> 밭 만들기</span><span><b>곡괭이</b> 돌 캐기</span><span><b>삽</b> 흙 파기</span><span><b>오른쪽 클릭</b> 블록 놓기</span><span><b>F</b> 심기 / 수확</span><span><b>C</b> 작물 바꾸기</span><span><b>G</b> 열매 채집</span><span><b>E</b> 상인 / 상자</span><span><b>I</b> 가방</span><span><b>ESC</b> 일시정지</span></div>
+    <nav id="quick-slots" class="quick-slots" aria-label="빠른 선택 칸"></nav>
+    <section id="overlay" class="overlay" aria-label="게임 시작">
+      <div class="card">
+        <div class="card-icon">✦</div>
+        <p class="eyebrow">A LITTLE MOMENT OF MAGIC</p>
+        <h1>작은 마법 연습장</h1>
+        <p class="description">고요한 들판에서<br>나만의 작은 마법을 연습해 보세요.</p>
+        <button id="start" type="button">마법 연습 시작하기 <span>→</span></button>
+        <p class="hint">키보드와 마우스로 플레이해요</p><p id="save-status" class="hint" role="status" aria-live="polite">게임을 이 브라우저에 자동 저장해요.</p>
+        <p id="error" class="error" role="alert"></p>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
