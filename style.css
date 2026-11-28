@@ -12,6 +12,7 @@ small { display: block; font-family: 'Nunito Sans', sans-serif; font-size: 9px; 
 .spell { background: #3a514099; border: 1px solid #fff8c94d; border-radius: 12px; padding: 8px 13px 8px 8px; font-size: 13px; }
 .spell small { margin: 0 0 4px; font-size: 10px; letter-spacing: 0; }
 .spell-icon { width: 38px; height: 38px; font-size: 22px; color: #ffd38c; background: #ab654a; }
+.gold-display { margin-top: 7px; color: #f9dca7; font-size: 12px; font-weight: 800; }
 .health { position: absolute; top: 90px; left: 34px; width: 175px; padding: 10px 12px; border: 1px solid #fff4d84d; border-radius: 9px; background: #263d38d9; color: #fff3e7; pointer-events: none; }
 .health-label { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 6px; }
 .health-label strong { color: #ffada2; }
@@ -31,6 +32,13 @@ small { display: block; font-family: 'Nunito Sans', sans-serif; font-size: 9px; 
 .inventory-items b { color: #f9dca7; }
 .inventory-panel { position: absolute; z-index: 3; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; padding: 22px; border: 1px solid #e7d5a96b; border-radius: 14px; background: #263b34f5; color: #f2efda; box-shadow: 0 20px 70px #182c2aa0; }
 .inventory-panel[hidden] { display: none; }
+.guide-panel { z-index: 5; }
+.guide-open { margin-top: 12px; padding: 10px; font-size: 12px; }
+.guide-page[hidden] { display: none; }
+.guide-page h3 { color: #f9dca7; }
+.guide-page ol { padding-left: 22px; color: #e4eadc; font-size: 13px; line-height: 1.8; }
+.guide-page li { margin-bottom: 10px; }
+#guide-done { margin-top: 12px; }
 .inventory-panel-head { display: flex; justify-content: space-between; align-items: center; }
 .inventory-panel h2, .inventory-panel h3 { margin: 0; font-family: 'Gowun Batang', serif; }
 .inventory-panel-head button { width: auto; padding: 7px 12px; }
