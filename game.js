@@ -1130,7 +1130,7 @@ for (const [x, z] of [[-5, -2], [-7, 2], [3, 6]]) {
   leaves.scale.set(1, 0.75, 1);
   leaves.position.y = 0.42;
   bush.add(leaves);
-  for (const [bx, by, bz] of [[-0.3, 0.55, 0.62], [0.22, 0.65, 0.62], [0.1, 0.48, -0.62], [-0.62, 0.62, -0.2], [0.62, 0.5, 0.1], [0, 0.96, 0]]) {
+  for (const [bx, by, bz] of [[-0.32, 0.55, 0.65], [0.25, 0.64, 0.65], [0.12, 0.48, -0.65], [-0.65, 0.62, -0.2], [0.65, 0.5, 0.1], [0, 1.05, 0]]) {
     const berry = new THREE.Mesh(berryGeometry, berryMaterial);
     berry.position.set(bx, by, bz);
     berry.userData.isBerry = true;
