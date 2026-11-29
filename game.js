@@ -65,6 +65,7 @@ const inventoryElements = Object.fromEntries(Object.keys(inventory).map(item => 
 const inventoryNames = { seeds: '🌱 씨앗', crop: '🌾 밀', carrot: '🥕 당근', tomato: '🍅 토마토', berry: '🫐 열매', potion: '🧪 회복 물약', meat: '🍖 고기', grass: '🟩 흙 블록', wood: '🪵 나무', leaves: '🍃 잎', stone: '🪨 돌', salad: '🥗 잎 샐러드', cookedMeat: '🍗 구운 고기', stew: '🍲 채소 수프', bandage: '🩹 잎 붕대', charm: '🛡️ 방한 부적', tonic: '🧴 응급약', dust: '✨ 마력 가루', fang: '🦴 송곳니', star: '💎 별 조각', water: '💧 물', fish: '🐟 물고기', grilledFish: '🐟 구운 생선', starLantern: '🏮 별빛 랜턴', starShield: '🛡️ 별빛 보호막', starWand: '🌟 별빛 지팡이', starCompass: '🧭 별빛 나침반' };
 const inventoryGrid = document.querySelector('#inventory-grid');
 const inventoryPanel = document.querySelector('#inventory-panel');
+const managementPanel = document.querySelector('#management-panel');
 const inventoryToggle = document.querySelector('#inventory-toggle');
 const craftingStatus = document.querySelector('#crafting-status');
 let selectedTool = 'hands';
@@ -92,7 +93,7 @@ let guideAcknowledged = false;
 try { guideAcknowledged = localStorage.getItem(guideSeenKey) === 'yes'; } catch { /* The guide remains available even when storage is blocked. */ }
 function showGuide(fromInventory = false) {
   guideFromInventory = fromInventory;
-  if (fromInventory) inventoryPanel.hidden = true;
+  if (fromInventory) managementPanel.hidden = true;
   guidePanel.hidden = false;
   document.querySelector('#guide-close').focus();
 }
@@ -102,7 +103,7 @@ function hideGuide(acknowledge = false) {
     guideAcknowledged = true;
     try { localStorage.setItem(guideSeenKey, 'yes'); } catch { /* Play remains available without saved guide state. */ }
   }
-  if (guideFromInventory) { inventoryPanel.hidden = false; document.querySelector('#guide-open').focus(); }
+  if (guideFromInventory) { managementPanel.hidden = false; document.querySelector('#guide-open').focus(); }
   else startButton.focus();
 }
 document.querySelector('#guide-open').addEventListener('click', () => showGuide(true));
@@ -1747,10 +1748,19 @@ function openInventory() {
   if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
   if (playing) pause();
   closeMerchant();
+  managementPanel.hidden = true;
   inventoryPanel.hidden = false;
   inventoryToggle.setAttribute('aria-expanded', 'true');
   inventoryToggle.textContent = '닫기';
 }
+function closeManagement() { managementPanel.hidden = true; }
+function openManagement() {
+  if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
+  if (playing) pause();
+  closeInventory(); closeMerchant();
+  managementPanel.hidden = false;
+}
+document.querySelector('#management-close').addEventListener('click', closeManagement);
 inventoryToggle.addEventListener('click', () => { if (inventoryPanel.hidden) openInventory(); else closeInventory(); });
 document.querySelector('#inventory-close').addEventListener('click', closeInventory);
 for (const button of document.querySelectorAll('[data-tool]')) {
@@ -1758,7 +1768,12 @@ for (const button of document.querySelectorAll('[data-tool]')) {
     const chosen = button.dataset.tool;
     if (chosen !== 'hands' && !ownedTools[chosen]) return;
     assigningQuickItem = chosen;
-    document.querySelector('#quick-assign-status').textContent = `${quickItemNames[chosen]}을 넣을 빠른 칸을 선택하세요.`;
+    managementPanel.hidden = true;
+    inventoryPanel.hidden = false;
+    inventoryToggle.setAttribute('aria-expanded', 'true');
+    inventoryToggle.textContent = '닫기';
+    document.querySelector('#quick-assign-status').textContent = `${quickItemNames[chosen]}: 넣을 빠른 칸을 선택하세요.`;
+    updateInventorySelection();
   });
 }
 
@@ -1771,6 +1786,7 @@ function pause() {
 }
 startButton.addEventListener('click', () => {
   closeInventory();
+  closeManagement();
   closeMerchant();
   playing = true;
   overlay.hidden = true;
@@ -1805,14 +1821,9 @@ document.addEventListener('mousedown', event => {
 renderer.domElement.addEventListener('contextmenu', event => event.preventDefault());
 document.addEventListener('keydown', event => {
   if (event.code === 'KeyE' && !event.repeat && playing && openWitch()) return;
-  if (event.code === 'KeyT' && !event.repeat && guidePanel.hidden && (playing || !inventoryPanel.hidden)) {
-    event.preventDefault();
-    const fromInventory = !inventoryPanel.hidden;
-    if (playing) pause();
-    showGuide(fromInventory);
-    return;
-  }
   if (event.code === 'KeyT' && !event.repeat && !guidePanel.hidden) { hideGuide(true); return; }
+  if (event.code === 'KeyT' && !event.repeat && !managementPanel.hidden) { closeManagement(); return; }
+  if (event.code === 'KeyT' && !event.repeat && (playing || !inventoryPanel.hidden)) { event.preventDefault(); openManagement(); return; }
   if (event.code === 'KeyI' && !event.repeat && !inventoryPanel.hidden) { closeInventory(); return; }
   if (fishing) {
     if (event.code === 'Space') { event.preventDefault(); fishing.holding = true; }
@@ -1822,6 +1833,7 @@ document.addEventListener('keydown', event => {
   if (event.code === 'KeyM' && !event.repeat && (playing || !mapPanel.hidden)) { event.preventDefault(); toggleMap(); return; }
   if (event.code === 'Escape' && !mapPanel.hidden) { mapPanel.hidden = true; return; }
   if (event.code === 'Escape' && !guidePanel.hidden) { event.preventDefault(); hideGuide(true); return; }
+  if (event.code === 'Escape' && !managementPanel.hidden) { closeManagement(); return; }
   if (event.code === 'Escape' && !merchantPanel.hidden) { closeMerchant(); return; }
   if (event.code === 'KeyI' && !event.repeat && overlay.hidden) { openInventory(); return; }
   if (event.code === 'KeyI' && !event.repeat && !inventoryPanel.hidden) { closeInventory(); return; }
