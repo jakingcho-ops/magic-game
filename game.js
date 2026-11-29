@@ -209,7 +209,7 @@ function updateInventory() {
     const slot = document.createElement('button');
     slot.type = 'button'; slot.className = 'inventory-item';
     const item = stack?.key;
-    if (!item) { slot.classList.add('inventory-empty'); slot.setAttribute('aria-label', '빈 가방 칸'); slot.addEventListener('click', () => moveInventoryStack(index)); slot.addEventListener('contextmenu', event => { event.preventDefault(); moveInventoryStack(index, true); }); return slot; }
+    if (!item) { slot.classList.add('inventory-empty'); slot.setAttribute('aria-label', '빈 가방 칸'); slot.addEventListener('click', () => moveInventoryStack(index)); slot.addEventListener('contextmenu', event => { event.preventDefault(); moveInventoryStack(index, true); }); attachQuickReturnTarget(slot); return slot; }
     const labelText = Object.hasOwn(ownedTools, item) ? quickItemNames[item] : inventoryNames[item];
     const amount = stack.count;
     slot.dataset.item = item;
@@ -225,11 +225,34 @@ function updateInventory() {
     slot.addEventListener('click', () => { if (!stack.tool) moveInventoryStack(index); else { assigningQuickItem = item; document.querySelector('#quick-assign-status').textContent = `${labelText}을 넣을 빠른 칸을 선택하세요.`; updateInventorySelection(); } });
     if (!stack.tool) slot.addEventListener('contextmenu', event => { event.preventDefault(); moveInventoryStack(index, true); });
     slot.addEventListener('dragstart', event => { assigningQuickItem = item; event.dataTransfer.setData('text/plain', `inventory:${item}:${stack.tool ? 'tool' : index}`); event.dataTransfer.effectAllowed = 'move'; });
+    attachQuickReturnTarget(slot);
     return slot;
   }));
   document.querySelector('#held-stack').textContent = heldStack ? `손에 든 아이템: ${inventoryNames[heldStack.key]} ${heldStack.count}개 · 빈 칸 클릭: 모두 놓기 / 우클릭: 1개 놓기` : '아이템을 우클릭하면 절반을 집습니다.';
   updateInventorySelection();
   updateQuickSlots();
+}
+function attachQuickReturnTarget(element) {
+  element.addEventListener('dragover', event => { if (event.dataTransfer.types.includes('text/plain')) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; } });
+  element.addEventListener('drop', event => {
+    const payload = event.dataTransfer.getData('text/plain');
+    if (!payload.startsWith('quick:')) return;
+    event.preventDefault(); event.stopPropagation();
+    const index = Number(payload.slice(6));
+    if (!Number.isInteger(index) || index < 0 || index >= quickSlots.length || !quickSlots[index]) return;
+    clearQuickSlot(index);
+    document.querySelector('#quick-assign-status').textContent = `${index + 1}번 빠른 칸의 연결을 해제했어요. 아이템은 가방에 그대로 있어요.`;
+    updateInventory(); saveGame();
+  });
+}
+function clearQuickSlot(index) {
+  quickSlots[index] = null;
+  if (selectedQuickSlot === index) {
+    selectedQuickSlot = -1; selectedTool = 'hands';
+    for (const model of Object.values(heldTools)) model.visible = false;
+    for (const button of document.querySelectorAll('[data-tool]')) button.setAttribute('aria-pressed', String(button.dataset.tool === 'hands'));
+    document.querySelector('#selected-tool').textContent = '맨손';
+  }
 }
 function updateInventorySelection() {
   for (const slot of inventoryGrid.querySelectorAll('[data-item]')) slot.classList.toggle('is-selected', slot.dataset.item === assigningQuickItem);
@@ -262,10 +285,11 @@ function updateQuickSlots() {
       event.preventDefault();
       event.stopPropagation();
       const payload = event.dataTransfer.getData('text/plain');
-      const key = payload.startsWith('inventory:') ? payload.split(':')[1] : payload;
+      const sourceIndex = payload.startsWith('quick:') ? Number(payload.slice(6)) : -1;
+      const key = payload.startsWith('inventory:') ? payload.split(':')[1] : sourceIndex >= 0 && sourceIndex < quickSlots.length ? quickSlots[sourceIndex]?.key : payload;
       if (key && (key === 'hands' || Object.hasOwn(ownedTools, key) || Object.hasOwn(inventory, key))) { moveToQuickSlotFromInventory(key, index); assigningQuickItem = null; updateInventorySelection(); document.querySelector('#quick-assign-status').textContent = `${index + 1}번 빠른 칸에 넣었어요.`; }
     });
-    if (slot) { button.draggable = true; button.addEventListener('dragstart', event => { if (!inventoryPanel.hidden) { event.dataTransfer.setData('text/plain', slot.key); event.dataTransfer.effectAllowed = 'move'; } else event.preventDefault(); }); }
+    if (slot) { button.draggable = true; button.addEventListener('dragstart', event => { if (!inventoryPanel.hidden) { event.dataTransfer.setData('text/plain', `quick:${index}`); event.dataTransfer.effectAllowed = 'move'; } else event.preventDefault(); }); }
     return button;
   }));
 }
@@ -334,6 +358,15 @@ document.addEventListener('dragover', event => {
 document.addEventListener('drop', event => {
   if (inventoryPanel.hidden || event.target.closest('#inventory-panel') || event.target.closest('#quick-slots')) return;
   const payload = event.dataTransfer.getData('text/plain');
+  if (payload.startsWith('quick:')) {
+    const index = Number(payload.slice(6));
+    if (!Number.isInteger(index) || index < 0 || index >= quickSlots.length) return;
+    const slot = quickSlots[index];
+    if (!slot || slot.key === 'hands') { document.querySelector('#quick-assign-status').textContent = '맨손은 버릴 수 없어요.'; return; }
+    event.preventDefault();
+    discardItem(slot.key);
+    return;
+  }
   if (!payload.startsWith('inventory:')) return;
   event.preventDefault();
   const [, key, source] = payload.split(':');
