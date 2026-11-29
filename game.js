@@ -1135,6 +1135,15 @@ function collectStation(tool, root) {
   inventory[key]++; updateInventory(); showFarmMessage(`${inventoryNames[key]}을 회수했어요`); saveGame();
 }
 function nearCamp() { return camp && Math.hypot(player.position.x - camp.x, player.position.z - camp.z) <= 3 && Math.abs(player.position.y - camp.y) <= 2; }
+let campHealingElapsed = 0;
+function updateCampHealing(delta) {
+  if (!nearCamp() || health >= 100) { campHealingElapsed = 0; return; }
+  campHealingElapsed += delta;
+  if (campHealingElapsed < 2) return;
+  campHealingElapsed -= 2;
+  health = Math.min(100, health + 1);
+  updateHealth();
+}
 function craftCamp() {
   if (!takeIngredients({ wood: 2, stone: 2, leaves: 1 })) return;
   inventory.campItem++; updateInventory(); campStatus.textContent = '모닥불을 만들었어요. 빠른 칸에서 빈 땅에 설치하세요.'; saveGame();
@@ -2242,6 +2251,7 @@ document.querySelector('#map-close').addEventListener('click', () => { mapPanel.
 function animate() {
   const delta = Math.min(clock.getDelta(), 0.05);
   if (playing) {
+    updateCampHealing(delta);
     for (let i = droppedItems.length - 1; i >= 0; i--) {
       const item = droppedItems[i];
       item.remaining -= delta;
