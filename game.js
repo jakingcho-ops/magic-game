@@ -428,6 +428,8 @@ function useQuickItem() {
   const slot = quickSlots[selectedQuickSlot];
   if (!slot) return false;
   if (slot.type !== 'item') return false;
+  if (slot.key === 'water') { useWater(); return true; }
+  if (slot.key === 'berry') { eatBerry(); return true; }
   craftingStatus.textContent = '';
   campStatus.textContent = '';
   if (slot.key === 'potion') usePotion();
@@ -495,6 +497,7 @@ function advanceDay() {
       plot.plant.scale.setScalar(0.38 + 0.62 * plot.age / plot.cropType.days);
     }
     plot.watered = false;
+    plot.soil.material = soilMaterial;
   }
   showFarmMessage(`${dayNumber}일차가 시작됐어요. 작물에 물을 주세요`);
   updateDayDisplay();
@@ -507,6 +510,7 @@ function updateDayCycle(delta) {
   if (wasNight !== (dayTime >= dayDuration * 0.7)) updateDayDisplay();
 }
 const soilMaterial = material(0x79513a);
+const wetSoilMaterial = material(0x493226);
 const seedlingMaterial = material(0x78ae56);
 const crops = [
   { key: 'crop', name: '밀', color: 0xf2bd62, seconds: 10, days: 2 },
@@ -590,6 +594,7 @@ function useFarm() {
     nearest.crop = null;
     nearest.grown = false;
     nearest.watered = false;
+    nearest.soil.material = soilMaterial;
     harvestCount++;
     inventory[nearest.cropType.key] += Math.max(1, toolLevels.hoe);
     inventory.seeds++;
@@ -618,6 +623,7 @@ function useWater() {
   if (inventory.water < 1) { showFarmMessage('물이 없어요. 물 지형에서 R로 물을 길어 주세요'); return; }
   inventory.water--;
   nearest.watered = true;
+  nearest.soil.material = wetSoilMaterial;
   updateInventory(); showFarmMessage('오늘 물을 줬어요. 다음 날 자랍니다'); saveGame();
 }
 function fishAtWater() {
@@ -1030,6 +1036,13 @@ function usePotion() {
   craftingStatus.textContent = '물약을 마셔 체력을 회복했어요!';
   saveGame();
 }
+function eatBerry() {
+  if (!inventory.berry) { showFarmMessage('먹을 열매가 없어요'); return; }
+  if (health >= 100) { showFarmMessage('체력이 이미 가득 찼어요'); return; }
+  inventory.berry--; health = Math.min(100, health + 5);
+  updateInventory(); updateBasketBerries(); updateHealth();
+  showFarmMessage('열매를 먹고 체력 5를 회복했어요'); saveGame();
+}
 const campStatus = document.querySelector('#camp-status');
 let camp = null;
 let cookingPot = false;
@@ -1184,6 +1197,7 @@ for (const button of document.querySelectorAll('[data-make]')) button.addEventLi
 for (const button of document.querySelectorAll('[data-eat]')) button.addEventListener('click', () => eatFood(button.dataset.eat));
 document.querySelector('#craft-potion').addEventListener('click', craftPotion);
 document.querySelector('#use-potion').addEventListener('click', usePotion);
+document.querySelector('#eat-berry').addEventListener('click', eatBerry);
 document.querySelector('#use-tonic').addEventListener('click', () => {
   if (!inventory.tonic) { craftingStatus.textContent = '응급약이 없어요.'; return; }
   if (health >= 100) { craftingStatus.textContent = '체력이 이미 가득 찼어요.'; return; }
@@ -1461,6 +1475,7 @@ function updateBirds(delta) {
     const plot = state.target;
     if (!plot.grown) {
       plot.watered = false;
+      plot.soil.material = soilMaterial;
       showFarmMessage('새가 밭을 어질렀어요. 오늘 다시 물을 주세요!');
       announceEvent('🐦 새가 밭을 어질렀어요. 다시 물을 주세요!', 'danger', 6);
     } else showFarmMessage('새가 다 자란 작물 주변을 쪼았어요. 수확할 수 있어요');
@@ -1669,6 +1684,7 @@ function loadGame() {
     const age = data.version >= 17 ? plot.age : plot.age >= cropType.seconds ? cropType.days : Math.floor(plot.age / cropType.seconds * cropType.days);
     plantCrop(farmPlots[index], cropType, age);
     farmPlots[index].watered = data.version >= 17 && plot.watered;
+    farmPlots[index].soil.material = farmPlots[index].watered ? wetSoilMaterial : soilMaterial;
   });
   if (data.version >= 17) { dayNumber = data.dayNumber; dayTime = data.dayTime; }
   updateDayDisplay();
