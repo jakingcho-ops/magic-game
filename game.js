@@ -1925,7 +1925,24 @@ function hitMonster(index, impact, damage = 1) {
   target.provoked = true;
   target.hp = (target.hp ?? 1) - damage;
   if (target.hp <= 0) destroyTarget(index, impact);
-  else showFarmMessage(`몬스터 체력 ${target.hp} / ${target.maxHp}`);
+  else {
+    if (!target.healthBar) {
+      const canvas = document.createElement('canvas'); canvas.width = 160; canvas.height = 24;
+      const texture = new THREE.CanvasTexture(canvas);
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
+      sprite.scale.set(1.7, 0.26, 1); sprite.position.set(0, target.maxY + 0.45, 0); sprite.renderOrder = 10;
+      target.object.add(sprite);
+      target.healthBar = { sprite, canvas, texture };
+    }
+    const { canvas, texture } = target.healthBar;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#352928'; ctx.fillRect(0, 3, 160, 18);
+    ctx.fillStyle = '#e16b5d'; ctx.fillRect(3, 6, 154 * Math.max(0, target.hp / target.maxHp), 12);
+    texture.needsUpdate = true;
+    target.healthBar.sprite.visible = true;
+    showFarmMessage(`몬스터 체력 ${target.hp} / ${target.maxHp}`);
+  }
 }
 function updateWorldEvents(delta) {
   if (eventAlertTime > 0) { eventAlertTime -= delta; if (eventAlertTime <= 0) eventAlert.hidden = true; }
@@ -1998,6 +2015,7 @@ function destroyTarget(index, impact) {
   if (target.kind === 'monster') {
     const monsterIndex = monsters.indexOf(target.object);
     if (monsterIndex !== -1) monsters.splice(monsterIndex, 1);
+    if (target.healthBar) { target.healthBar.texture.dispose(); target.healthBar.sprite.material.dispose(); target.object.remove(target.healthBar.sprite); }
     target.object.traverse(child => { if (child.isMesh) { child.geometry.dispose(); child.material.dispose(); } });
     const drops = target.drop || { dust: 1 };
     for (const [item, count] of Object.entries(drops)) inventory[item] += count;
