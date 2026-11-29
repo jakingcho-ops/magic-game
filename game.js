@@ -1186,9 +1186,26 @@ for (const [x, z] of [[4, -5], [10, -5]]) {
   bird.userData = { homeX: x, homeZ: z, timer: 12 + Math.random() * 8, target: null, peck: 0 };
   scene.add(bird); birds.push(bird);
 }
+function birdsForMagic() { return birds.filter(bird => bird.visible); }
+function hitBird(bird) {
+  if (!bird.visible) return;
+  bird.visible = false;
+  bird.userData.target = null;
+  bird.userData.peck = 0;
+  bird.userData.respawn = 30;
+  inventory.meat++;
+  updateInventory();
+  showFarmMessage('새를 사냥해 고기 1개를 얻었어요');
+  saveGame();
+}
 function updateBirds(delta) {
   for (const bird of birds) {
     const state = bird.userData;
+    if (!bird.visible) {
+      state.respawn -= delta;
+      if (state.respawn <= 0) { bird.position.set(state.homeX, 2.8, state.homeZ); bird.visible = true; state.timer = 12 + Math.random() * 8; }
+      continue;
+    }
     if (state.target && scarecrowSafe(state.target.soil.position.x, state.target.soil.position.z)) { state.target = null; state.peck = 0; state.timer = 12; }
     if (state.target && !state.target.plant) { state.target = null; state.peck = 0; state.timer = 12; }
     if (!state.target) {
@@ -1559,7 +1576,7 @@ function cast() {
   staffMuzzle.getWorldPosition(sphere.position);
   camera.getWorldDirection(direction);
   raycaster.set(camera.position, direction);
-  const hit = raycaster.intersectObjects(targets.map(target => target.object), true)[0];
+  const hit = raycaster.intersectObjects([...targets.map(target => target.object), ...birdsForMagic()], true)[0];
   const groundDistance = direction.y < 0 ? -camera.position.y / direction.y : Infinity;
   const aimDistance = Math.min(hit ? hit.distance : Infinity, groundDistance, 100);
   const aimPoint = camera.position.clone().addScaledVector(direction, aimDistance);
@@ -1626,6 +1643,18 @@ function findHit(start, end) {
     }
   }
   return nearest;
+}
+function findBirdHit(start, end) {
+  const segment = end.clone().sub(start);
+  const lengthSquared = segment.lengthSq();
+  let closest = null;
+  let nearestTime = Infinity;
+  for (const bird of birdsForMagic()) {
+    const t = lengthSquared ? THREE.MathUtils.clamp(bird.position.clone().sub(start).dot(segment) / lengthSquared, 0, 1) : 0;
+    const point = start.clone().addScaledVector(segment, t);
+    if (point.distanceToSquared(bird.position) <= 0.6 ** 2 && t < nearestTime) { closest = bird; nearestTime = t; }
+  }
+  return closest;
 }
 
 function editBlock(place) {
@@ -1966,11 +1995,13 @@ function animate() {
       shot.sphere.position.addScaledVector(shot.velocity, delta);
       shot.life -= delta;
       const hit = findHit(previous, shot.sphere.position);
+      const birdHit = findBirdHit(previous, shot.sphere.position);
+      if (birdHit) hitBird(birdHit);
       if (hit !== -1) {
         if (targets[hit].kind === 'monster') hitMonster(hit, shot.sphere.position, Math.max(1, toolLevels.wand));
         else destroyTarget(hit, shot.sphere.position);
       }
-      if (hit !== -1 || shot.life <= 0 || shot.sphere.position.y < 0) { scene.remove(shot.sphere); shots.splice(i, 1); }
+      if (hit !== -1 || birdHit || shot.life <= 0 || shot.sphere.position.y < -1) { scene.remove(shot.sphere); shots.splice(i, 1); }
     }
     for (let i = fragments.length - 1; i >= 0; i--) {
       const fragment = fragments[i];
