@@ -534,7 +534,7 @@ function addFarmPlot(x, z, created = false) {
   soil.position.set(x, 0.045, z);
   soil.receiveShadow = true;
   scene.add(soil);
-  const plot = { soil, plant: null, age: 0, grown: false, created, watered: false };
+  const plot = { soil, plant: null, age: 0, grown: false, created, watered: false, active: true };
   farmPlots.push(plot);
   return plot;
 }
@@ -574,6 +574,7 @@ function useFarm() {
   let nearest = null;
   let nearestDistance = 2.2;
   for (const plot of farmPlots) {
+    if (!plot.active) continue;
     const distance = Math.hypot(player.position.x - plot.soil.position.x, player.position.z - plot.soil.position.z);
     if (distance < nearestDistance) { nearest = plot; nearestDistance = distance; }
   }
@@ -614,6 +615,7 @@ function useWater() {
   }
   let nearest = null, nearestDistance = 2.2;
   for (const plot of farmPlots) {
+    if (!plot.active) continue;
     const distance = Math.hypot(player.position.x - plot.soil.position.x, player.position.z - plot.soil.position.z);
     if (distance < nearestDistance) { nearest = plot; nearestDistance = distance; }
   }
@@ -756,7 +758,7 @@ function addBlock(x, y, z, type = 'grass') {
 function removeGround(x, z) {
   if (!groundExists(x, z)) return false;
   if (camp && camp.x === x && camp.z === z) { showFarmMessage('모닥불 아래 땅은 부술 수 없어요'); return false; }
-  if (farmPlots.some(plot => Math.abs(plot.soil.position.x - x) < 0.8 && Math.abs(plot.soil.position.z - z) < 0.8)) { showFarmMessage('밭 아래 블록은 부술 수 없어요'); return false; }
+  if (farmPlots.some(plot => plot.active && Math.abs(plot.soil.position.x - x) < 0.8 && Math.abs(plot.soil.position.z - z) < 0.8)) { showFarmMessage('밭 아래 블록은 부술 수 없어요'); return false; }
   const key = groundKey(x, z);
   removedGround.add(key);
   groundOverrides.set(key, true);
@@ -1111,7 +1113,7 @@ function placeCraftedItem(key) {
   camera.updateMatrixWorld(); scene.updateMatrixWorld(); camera.getWorldDirection(direction); raycaster.set(camera.position, direction);
   const hit = raycaster.intersectObject(groundMesh, false).find(item => item.face.normal.y > 0.5 && item.point.distanceTo(player.position.clone().add(new THREE.Vector3(0, 1, 0))) <= 7);
   const cell = hit && groundMesh.userData.cells[hit.instanceId];
-  if (!cell || terrainKind(cell.x, cell.z) === 'water' || blocks.has(blockKey(cell.x, 0, cell.z)) || Math.hypot(player.position.x - cell.x, player.position.z - cell.z) < 1 || farmPlots.some(plot => Math.hypot(plot.soil.position.x - cell.x, plot.soil.position.z - cell.z) < 1) || [camp, potPosition, benchPosition, ...scarecrows].some(item => item && Math.hypot(item.x - cell.x, item.z - cell.z) < 1)) { showFarmMessage('가까운 빈 땅을 바라봐 주세요'); return; }
+  if (!cell || terrainKind(cell.x, cell.z) === 'water' || blocks.has(blockKey(cell.x, 0, cell.z)) || Math.hypot(player.position.x - cell.x, player.position.z - cell.z) < 1 || farmPlots.some(plot => plot.active && Math.hypot(plot.soil.position.x - cell.x, plot.soil.position.z - cell.z) < 1) || [camp, potPosition, benchPosition, ...scarecrows].some(item => item && Math.hypot(item.x - cell.x, item.z - cell.z) < 1)) { showFarmMessage('가까운 빈 땅을 바라봐 주세요'); return; }
   if (key === 'campItem' && camp || key === 'potItem' && potPosition || key === 'benchItem' && benchPosition || key === 'scarecrowItem' && scarecrows.length >= 50) { showFarmMessage('더 설치할 수 없어요'); return; }
   const position = { x: cell.x, y: 0, z: cell.z };
   if (key === 'campItem') { camp = position; showCampModel(); }
@@ -1273,6 +1275,7 @@ function interactNearby() {
     if (distance < nearestDistance && Math.abs(player.position.y - item.object.position.y) < 2) { nearest = { type: 'drop', index: i }; nearestDistance = distance; }
   }
   for (const plot of farmPlots) {
+    if (!plot.active) continue;
     const distance = Math.hypot(player.position.x - plot.soil.position.x, player.position.z - plot.soil.position.z);
     if (distance < nearestDistance) { nearest = { type: 'farm' }; nearestDistance = distance; }
   }
@@ -1394,7 +1397,7 @@ for (const button of document.querySelectorAll('[data-witch-craft]')) button.add
 function walkableForWanderer(x, z) {
   if (Math.abs(x) > 62 || Math.abs(z) > 62 || !groundExists(Math.round(x), Math.round(z))) return false;
   if ([...blocks.values()].some(block => Math.abs(x - block.position.x) < 0.9 && Math.abs(z - block.position.z) < 0.9 && block.position.y - 0.5 < 1.5 && block.position.y + 0.5 > 0)) return false;
-  if (farmPlots.some(plot => Math.hypot(x - plot.soil.position.x, z - plot.soil.position.z) < 0.8)) return false;
+  if (farmPlots.some(plot => plot.active && Math.hypot(x - plot.soil.position.x, z - plot.soil.position.z) < 0.8)) return false;
   return !camp || Math.hypot(x - camp.x, z - camp.z) > 1.1;
 }
 function wander(object, delta, speed, radius, avoidPlayer) {
@@ -1574,7 +1577,8 @@ function saveGame() {
     position: player.position.toArray(), selectedCrop, selectedTool,
     blocks: [...blocks.values()].map(block => ({ ...block.userData.cell, type: block.userData.type })),
     removedGround: [...groundOverrides.keys()],
-    plots: farmPlots.map(plot => plot.created ? { x: plot.soil.position.x, z: plot.soil.position.z, key: plot.plant ? plot.cropType.key : null, age: plot.plant ? plot.age : 0, watered: plot.plant ? plot.watered : false } : plot.plant ? { key: plot.cropType.key, age: plot.age, watered: plot.watered } : null),
+    plots: farmPlots.map(plot => plot.created ? { x: plot.soil.position.x, z: plot.soil.position.z, key: plot.plant ? plot.cropType.key : null, age: plot.plant ? plot.age : 0, watered: plot.plant ? plot.watered : false, active: plot.active } : plot.plant ? { key: plot.cropType.key, age: plot.age, watered: plot.watered } : null),
+    inactivePlots: farmPlots.map((plot, index) => !plot.active ? index : -1).filter(index => index >= 0),
     removedTargets: initialTargetIds.filter(id => !existingTargets.has(id)),
     removedBushes: initialBushIds.filter(id => !existingBushes.has(id)),
     respawns: resourceRespawn.map(entry => ({ ...entry }))
@@ -1604,6 +1608,7 @@ function loadGame() {
   if (data.version >= 8 && (!Number.isInteger(data.playerLevel) || data.playerLevel < 1 || data.playerLevel > 100 || !Number.isInteger(data.playerExperience) || data.playerExperience < 0 || data.playerExperience > 3000 || !Number.isInteger(data.armorLevel) || data.armorLevel < 0 || data.armorLevel > 3 || typeof data.armorEquipped !== 'boolean' || !Array.isArray(data.openedChests) || !data.openedChests.every(id => Number.isInteger(id) && id >= 0 && id < chestPositions.length) || new Set(data.openedChests).size !== data.openedChests.length)) { saveStatus.textContent = '저장된 게임을 읽지 못했어요. 기존 저장을 덮어쓰지 않습니다.'; return false; }
   if (data.version >= 12 && (!Array.isArray(data.scarecrows) || data.scarecrows.length > 50 || !data.scarecrows.every(item => item && Number.isInteger(item.x) && Number.isInteger(item.z) && Math.abs(item.x) <= 63 && Math.abs(item.z) <= 63) || new Set(data.scarecrows.map(item => `${item.x},${item.z}`)).size !== data.scarecrows.length)) { saveStatus.textContent = '저장된 게임을 읽지 못했어요. 기존 저장을 덮어쓰지 않습니다.'; return false; }
   if (data.version >= 17 && (!Number.isSafeInteger(data.dayNumber) || data.dayNumber < 1 || data.dayNumber > 1000000 || !Number.isFinite(data.dayTime) || data.dayTime < 0 || data.dayTime >= dayDuration)) { saveStatus.textContent = '저장된 게임을 읽지 못했어요. 기존 저장을 덮어쓰지 않습니다.'; return false; }
+  if (data.inactivePlots !== undefined && (!Array.isArray(data.inactivePlots) || !data.inactivePlots.every(index => Number.isInteger(index) && index >= 0 && index < data.plots.length && (!data.plots[index] || !data.plots[index].key)) || new Set(data.inactivePlots).size !== data.inactivePlots.length)) { saveStatus.textContent = '저장된 게임을 읽지 못했어요. 기존 저장을 덮어쓰지 않습니다.'; return false; }
   if (data.version >= 19) {
     const validStack = slot => slot === null || (slot && Object.hasOwn(inventory, slot.key) && Number.isSafeInteger(slot.count) && slot.count > 0 && slot.count <= 1000000);
     if (!Array.isArray(data.inventoryStacks) || data.inventoryStacks.length < 36 || data.inventoryStacks.length > 1000 || !data.inventoryStacks.every(validStack) || !validStack(data.heldStack) || !Object.keys(inventory).every(key => data.inventoryStacks.reduce((sum, slot) => sum + (slot?.key === key ? slot.count : 0), 0) + (data.heldStack?.key === key ? data.heldStack.count : 0) === (data.inventory[key] ?? 0))) { saveStatus.textContent = '저장된 게임을 읽지 못했어요. 기존 저장을 덮어쓰지 않습니다.'; return false; }
@@ -1686,6 +1691,7 @@ function loadGame() {
     farmPlots[index].watered = data.version >= 17 && plot.watered;
     farmPlots[index].soil.material = farmPlots[index].watered ? wetSoilMaterial : soilMaterial;
   });
+  for (const index of data.inactivePlots || []) { farmPlots[index].active = false; farmPlots[index].soil.visible = false; }
   if (data.version >= 17) { dayNumber = data.dayNumber; dayTime = data.dayTime; }
   updateDayDisplay();
   for (let i = targets.length - 1; i >= 0; i--) {
@@ -2027,6 +2033,15 @@ function useSelectedTool() {
   scene.updateMatrixWorld();
   camera.getWorldDirection(direction);
   raycaster.set(camera.position, direction);
+  if (selectedTool === 'hoe') {
+    const hitPlot = raycaster.intersectObjects(farmPlots.filter(plot => plot.active).map(plot => plot.soil), false).find(hit => hit.point.distanceTo(player.position.clone().add(new THREE.Vector3(0, 1, 0))) <= 7);
+    if (hitPlot) {
+      const plot = farmPlots.find(item => item.soil === hitPlot.object);
+      if (plot.plant) { showFarmMessage('작물이 있는 밭은 수확한 뒤 흙으로 바꿔 주세요'); return; }
+      plot.active = false; plot.watered = false; plot.soil.visible = false; plot.soil.material = soilMaterial;
+      showFarmMessage('밭을 다시 흙으로 바꿨어요'); saveGame(); return;
+    }
+  }
   const objects = [...targets.map(target => target.object), ...blocks.values(), groundMesh, ...[campModel, potModel, benchModel, ...scarecrows.map(item => item.model)].filter(Boolean)];
   const hit = raycaster.intersectObjects(objects, true).find(candidate => candidate.point.distanceTo(player.position.clone().add(new THREE.Vector3(0, 1, 0))) <= 7);
   if (!hit) { showFarmMessage(`${tools[selectedTool].name}을 쓸 곳을 가까이서 바라봐 주세요`); return; }
@@ -2041,8 +2056,12 @@ function useSelectedTool() {
     if (selectedTool === 'hoe') {
       const cell = groundMesh.userData.cells[hit.instanceId];
       if (cell && hit.face.normal.y >= 0.5) {
-        if (farmPlots.length >= 1000 || blocks.has(blockKey(cell.x, 0, cell.z)) || (camp && camp.x === cell.x && camp.z === cell.z) || farmPlots.some(plot => Math.abs(plot.soil.position.x - cell.x) < 1 && Math.abs(plot.soil.position.z - cell.z) < 1)) { showFarmMessage('여기에는 밭을 만들 수 없어요'); return; }
-        addFarmPlot(cell.x, cell.z, true); showFarmMessage('괭이로 밭을 만들었어요! F로 씨앗을 심으세요'); saveGame(); return;
+        if (blocks.has(blockKey(cell.x, 0, cell.z)) || (camp && camp.x === cell.x && camp.z === cell.z) || farmPlots.some(plot => plot.active && Math.abs(plot.soil.position.x - cell.x) < 1 && Math.abs(plot.soil.position.z - cell.z) < 1)) { showFarmMessage('여기에는 밭을 만들 수 없어요'); return; }
+        const inactive = farmPlots.find(plot => !plot.active && Math.hypot(plot.soil.position.x - cell.x, plot.soil.position.z - cell.z) < 0.5);
+        if (inactive) { inactive.active = true; inactive.soil.visible = true; }
+        else if (farmPlots.length < 1000) addFarmPlot(cell.x, cell.z, true);
+        else { showFarmMessage('밭을 더 만들 수 없어요'); return; }
+        showFarmMessage('괭이로 밭을 만들었어요! F로 씨앗을 심으세요'); saveGame(); return;
       }
     }
     if (selectedTool !== 'shovel') { showFarmMessage('삽으로 땅을 파거나 괭이로 밭을 만들어 보세요'); return; }
