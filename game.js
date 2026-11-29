@@ -177,41 +177,27 @@ function makeQuickItem(key) {
 function updateQuickSlots() {
   const bar = document.querySelector('#quick-slots');
   bar.replaceChildren(...quickSlots.map((slot, index) => {
-    if (!slot) { const empty = document.createElement('button'); empty.type = 'button'; empty.className = 'quick-slot'; empty.dataset.quickSlot = String(index); empty.setAttribute('aria-label', `${index + 1}번 빈 칸`); empty.textContent = String(index + 1); return empty; }
-    const count = slot.key === 'hands' ? '∞' : slot.type === 'tool' ? ownedTools[slot.key] : inventory[slot.key];
+    const count = !slot ? 0 : slot.key === 'hands' ? '∞' : slot.type === 'tool' ? ownedTools[slot.key] : inventory[slot.key];
     const button = document.createElement('button');
     button.type = 'button'; button.className = 'quick-slot'; button.dataset.quickSlot = String(index);
     button.setAttribute('aria-pressed', String(index === selectedQuickSlot));
     button.setAttribute('aria-disabled', String(count === 0));
-    button.setAttribute('aria-label', `${index + 1}번 ${slot.name}, ${count === '∞' ? '항상 사용 가능' : `${count}개`}`);
-    for (const [className, text] of [['quick-key', String(index + 1)], ['quick-icon', slot.icon], ['quick-count', String(count)]]) {
+    button.setAttribute('aria-label', slot ? `${index + 1}번 ${slot.name}, ${count === '∞' ? '항상 사용 가능' : `${count}개`}` : `${index + 1}번 빈 칸`);
+    for (const [className, text] of [['quick-key', String(index + 1)], ['quick-icon', slot?.icon || ''], ['quick-count', slot ? String(count) : '']]) {
       const part = document.createElement('span'); part.className = className; part.textContent = text; button.append(part);
     }
-    button.addEventListener('click', () => { if (playing) selectQuickSlot(index); });
-    return button;
-  }));
-  const assignBar = document.querySelector('#inventory-quick-slots');
-  assignBar.replaceChildren(...quickSlots.map((slot, index) => {
-    const button = document.createElement('button'); button.type = 'button';
-    button.className = 'inventory-hotbar-cell'; button.dataset.assignSlot = String(index);
-    button.setAttribute('aria-label', `${index + 1}번 빠른 칸 ${slot ? slot.name : '비어 있음'}`);
-    const icon = document.createElement('span'); icon.className = 'inventory-item-icon'; icon.textContent = slot ? slot.icon : '';
-    const number = document.createElement('small'); number.textContent = String(index + 1);
-    const count = document.createElement('b');
-    if (slot) { const amount = slot.key === 'hands' ? '∞' : slot.type === 'tool' ? ownedTools[slot.key] : inventory[slot.key]; count.textContent = amount; }
-    button.append(icon, number, count);
     button.addEventListener('click', () => {
-      if (!assigningQuickItem) {
-        if (!slot) { document.querySelector('#quick-assign-status').textContent = '먼저 가방의 물건을 선택하세요.'; return; }
-        assigningQuickItem = slot.key; document.querySelector('#quick-assign-status').textContent = `${slot.name}을 옮길 칸을 선택하세요.`; return;
-      }
-      moveToQuickSlotFromInventory(assigningQuickItem, index);
-      document.querySelector('#quick-assign-status').textContent = `${index + 1}번 빠른 칸에 넣었어요.`;
-      assigningQuickItem = null; updateInventorySelection();
+      if (!inventoryPanel.hidden && assigningQuickItem) { moveToQuickSlotFromInventory(assigningQuickItem, index); document.querySelector('#quick-assign-status').textContent = `${index + 1}번 빠른 칸에 넣었어요.`; assigningQuickItem = null; updateInventorySelection(); }
+      else if (playing) selectQuickSlot(index);
     });
-    button.addEventListener('dragover', event => { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; });
-    button.addEventListener('drop', event => { event.preventDefault(); const key = event.dataTransfer.getData('text/plain'); if (key && (key === 'hands' || Object.hasOwn(ownedTools, key) || Object.hasOwn(inventory, key))) { moveToQuickSlotFromInventory(key, index); assigningQuickItem = null; updateInventorySelection(); document.querySelector('#quick-assign-status').textContent = `${index + 1}번 빠른 칸에 넣었어요.`; } });
-    if (slot) { button.draggable = true; button.addEventListener('dragstart', event => { event.dataTransfer.setData('text/plain', slot.key); event.dataTransfer.effectAllowed = 'move'; }); }
+    button.addEventListener('dragover', event => { if (!inventoryPanel.hidden) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; } });
+    button.addEventListener('drop', event => {
+      if (inventoryPanel.hidden) return;
+      event.preventDefault();
+      const key = event.dataTransfer.getData('text/plain');
+      if (key && (key === 'hands' || Object.hasOwn(ownedTools, key) || Object.hasOwn(inventory, key))) { moveToQuickSlotFromInventory(key, index); assigningQuickItem = null; updateInventorySelection(); document.querySelector('#quick-assign-status').textContent = `${index + 1}번 빠른 칸에 넣었어요.`; }
+    });
+    if (slot) { button.draggable = true; button.addEventListener('dragstart', event => { if (!inventoryPanel.hidden) { event.dataTransfer.setData('text/plain', slot.key); event.dataTransfer.effectAllowed = 'move'; } else event.preventDefault(); }); }
     return button;
   }));
 }
