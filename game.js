@@ -133,6 +133,20 @@ const salePrices = { crop: 8, carrot: 10, tomato: 12, berry: 4, meat: 12, fish: 
 const buyPrices = { charm: 100, tonic: 75 };
 function updateInventory() {
   for (const item of Object.keys(inventory)) inventoryElements[item].textContent = inventory[item];
+  for (let index = 0; index < quickSlots.length; index++) {
+    const slot = quickSlots[index];
+    if (!slot || slot.key === 'hands') continue;
+    const count = slot.type === 'tool' ? ownedTools[slot.key] : inventory[slot.key];
+    if (count > 0) continue;
+    quickSlots[index] = null;
+    if (selectedQuickSlot === index) {
+      selectedQuickSlot = -1;
+      selectedTool = 'hands';
+      document.querySelector('#selected-tool').textContent = '맨손';
+      if (quickTrackingReady) for (const model of Object.values(heldTools)) model.visible = false;
+      for (const button of document.querySelectorAll('[data-tool]')) button.setAttribute('aria-pressed', String(button.dataset.tool === 'hands'));
+    }
+  }
   if (quickTrackingReady) for (const item of Object.keys(inventory)) {
     if (inventory[item] > (previousInventory[item] || 0) && !quickSlots.some(slot => slot?.key === item)) {
       const empty = quickSlots.findIndex(slot => slot === null);
@@ -1435,7 +1449,7 @@ function loadGame() {
   selectedCrop = data.selectedCrop;
   selectedCropText.textContent = crops[selectedCrop].name;
   selectedTool = data.version >= 3 ? data.selectedTool : 'hands';
-  selectedQuickSlot = Math.max(0, quickSlots.findIndex(slot => slot?.key === selectedTool));
+  selectedQuickSlot = quickSlots.findIndex(slot => slot?.key === selectedTool);
   const held = selectedTool;
   for (const [name, model] of Object.entries(heldTools)) model.visible = name === held;
   for (const button of document.querySelectorAll('[data-tool]')) button.setAttribute('aria-pressed', String(button.dataset.tool === held));
