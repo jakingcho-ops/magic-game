@@ -32,13 +32,13 @@
         <span>🫐 열매 <b id="inventory-berry">0</b></span>
         <span>🧪 물약 <b id="inventory-potion">0</b></span>
         <span>🍖 고기 <b id="inventory-meat">0</b></span>
-        <span>🍗 새고기 <b id="inventory-birdMeat">0</b></span>
+        <span>🥩 새고기 <b id="inventory-birdMeat">0</b></span>
         <span>🟩 흙 블록 <b id="inventory-grass">0</b></span>
         <span>🪵 나무 <b id="inventory-wood">0</b></span>
         <span>🍃 잎 <b id="inventory-leaves">0</b></span>
         <span>🪨 돌 <b id="inventory-stone">0</b></span>
         <span>🥗 샐러드 <b id="inventory-salad">0</b></span>
-        <span>🍗 구운 고기 <b id="inventory-cookedMeat">0</b></span>
+        <span>🍖 구운 고기 <b id="inventory-cookedMeat">0</b></span><span>🍗 새고기 구이 <b id="inventory-cookedBird">0</b></span>
         <span>🍲 수프 <b id="inventory-stew">0</b></span>
         <span>🩹 붕대 <b id="inventory-bandage">0</b></span>
         <span>🛡️ 방한 부적 <b id="inventory-charm">0</b></span>
@@ -64,7 +64,7 @@
         <section class="recipe-page" data-recipe-page="armor" hidden><h4>갑옷 제작과 착용</h4><p>잎 갑옷을 만들면 자동으로 착용해요. 작업대 근처에서 3단계까지 강화할 수 있어요.</p><div class="shop-list"><button type="button" id="craft-armor">🛡️ 잎 갑옷 · 잎 5 + 나무 2</button><button type="button" id="upgrade-armor">⚒️ 갑옷 강화</button><button type="button" id="toggle-armor">갑옷 입기 / 벗기</button></div><p>2단계: 돌 4 + 송곳니 2 / 3단계: 돌 6 + 별 조각 1</p><p id="armor-status" role="status" aria-live="polite">갑옷이 없어요.</p></section>
         <section class="recipe-page" data-recipe-page="tools"><h4>도구 레시피</h4><p>나무와 돌, 잎을 모아 도구를 만드세요.</p><div class="shop-list"><button type="button" data-craft-tool="wand">🪄 마법 지팡이 · 나무 2 + 돌 1</button><button type="button" data-craft-tool="pickaxe">⛏️ 곡괭이 · 나무 2 + 돌 3</button><button type="button" data-craft-tool="axe">🪓 도끼 · 나무 2 + 돌 3</button><button type="button" data-craft-tool="hoe">🔨 괭이 · 나무 2 + 돌 2</button><button type="button" data-craft-tool="shovel">🪏 삽 · 나무 2 + 돌 1</button><button type="button" data-craft-tool="basket">🧺 바구니 · 나무 1 + 잎 3</button><button type="button" data-craft-tool="rod">🎣 낚싯대 · 나무 2 + 잎 2</button></div></section>
         <section class="recipe-page" data-recipe-page="upgrade" hidden><h4>도구 강화 제작 트리</h4><p>모닥불 → 작업대 → 기본 도구 → 튼튼한 도구 → 장인 도구. 작업대 가까이에서 강화해요.</p><div class="shop-list"><button type="button" id="craft-workbench">⚒️ 작업대 · 나무 3 + 돌 2 + 잎 1</button><button type="button" data-upgrade-tool="pickaxe">⛏️ 곡괭이 강화</button><button type="button" data-upgrade-tool="axe">🪓 도끼 강화</button><button type="button" data-upgrade-tool="hoe">🔨 괭이 강화</button><button type="button" data-upgrade-tool="shovel">🪏 삽 강화</button><button type="button" data-upgrade-tool="basket">🧺 바구니 강화</button><button type="button" data-upgrade-tool="wand">🪄 지팡이 강화</button></div><p>1→2단계: 나무 2 + 돌 3 + 잎 1 / 2→3단계: 나무 4 + 돌 5 + 잎 3</p><p>곡괭이·도끼·괭이·삽·바구니는 강화할수록 더 많은 재료를 얻고, 지팡이는 발사가 빨라져요.</p><p id="upgrade-status" role="status" aria-live="polite">먼저 모닥불과 작업대를 만드세요.</p></section>
-        <section class="recipe-page" data-recipe-page="cooking" hidden><h4>요리 레시피</h4><p>고기와 생선은 모닥불 근처에서 굽고, 수프는 모닥불과 냄비가 필요해요.</p><div class="shop-list"><button type="button" data-make="salad">🥗 잎 샐러드 · 잎 2 + 열매 1</button><button type="button" data-eat="salad">🥗 샐러드 먹기 · 체력 +25</button><button type="button" data-make="cookedMeat">🍗 구운 고기 · 고기 1 + 나무 1</button><button type="button" data-eat="cookedMeat">🍗 고기 먹기 · 체력 +35</button><button type="button" data-make="grilledFish">🍳 생선 구이 · 물고기 1 + 나무 1</button><button type="button" data-eat="grilledFish">🍳 생선 먹기 · 체력 +30</button><button type="button" data-make="stew">🍲 채소 수프 · 당근 1 + 토마토 1 + 잎 1</button><button type="button" data-eat="stew">🍲 수프 먹기 · 체력 +45</button></div></section>
+        <section class="recipe-page" data-recipe-page="cooking" hidden><h4>요리 레시피</h4><p>고기와 생선은 모닥불 근처에서 굽고, 수프는 모닥불과 냄비가 필요해요.</p><div class="shop-list"><button type="button" data-make="salad">🥗 잎 샐러드 · 잎 2 + 열매 1</button><button type="button" data-eat="salad">🥗 샐러드 먹기 · 체력 +25</button><button type="button" data-make="cookedMeat">🍖 구운 고기 · 고기 1 + 나무 1</button><button type="button" data-eat="cookedMeat">🍖 고기 먹기 · 체력 +35</button><button type="button" data-make="cookedBird">🍗 새고기 구이 · 새고기 1 + 나무 1</button><button type="button" data-eat="cookedBird">🍗 새고기 구이 먹기 · 체력 +30</button><button type="button" data-make="grilledFish">🍳 생선 구이 · 물고기 1 + 나무 1</button><button type="button" data-eat="grilledFish">🍳 생선 먹기 · 체력 +30</button><button type="button" data-make="stew">🍲 채소 수프 · 당근 1 + 토마토 1 + 잎 1</button><button type="button" data-eat="stew">🍲 수프 먹기 · 체력 +45</button></div></section>
         <section class="recipe-page" data-recipe-page="camp" hidden><h4>야영 레시피</h4><p>모닥불을 만든 자리가 베이스캠프가 돼요.</p><div class="shop-list"><button type="button" id="craft-camp">🔥 모닥불 설치 · 나무 2 + 돌 2 + 잎 1</button><button type="button" id="craft-pot">🍲 요리 냄비 제작 · 돌 2 + 나무 1</button><button type="button" id="craft-scarecrow">🪆 허수아비 설치 · 나무 2 + 잎 3</button></div><p>허수아비는 주변 6칸의 밭에서 새를 쫓아요.</p></section>
         <section class="recipe-page" data-recipe-page="recovery" hidden><h4>회복 레시피</h4><p>🧪 회복 물약: 열매 2개 → 체력 40 회복</p><div class="shop-list"><button id="craft-potion" type="button">물약 만들기</button><button id="use-potion" type="button">물약 마시기</button><button type="button" data-make="bandage">🩹 잎 붕대 · 잎 2</button><button type="button" data-eat="bandage">🩹 붕대 사용 · 체력 +20</button><button type="button" id="use-tonic">🧴 응급약 마시기 · 체력 +70</button></div></section>
         <p id="crafting-status" role="status" aria-live="polite">재료를 모아 만들어 보세요.</p><p id="camp-status" role="status" aria-live="polite"></p>
@@ -116,6 +116,6 @@
       </div>
     </section>
   </main>
-  <script type="module" src="./game.js?v=24"></script>
+  <script type="module" src="./game.js?v=25"></script>
 </body>
 </html>
