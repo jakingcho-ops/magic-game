@@ -83,9 +83,9 @@ Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35 })
 scene.add(sun);
 
 const material = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.88, ...extra });
-const inventory = { seeds: 9, crop: 0, carrot: 0, tomato: 0, berry: 0, potion: 0, meat: 0, birdMeat: 0, grass: 0, wood: 0, leaves: 0, stone: 0, iron: 0, salad: 0, cookedMeat: 0, cookedBird: 0, stew: 0, bandage: 0, charm: 0, tonic: 0, dust: 0, fang: 0, star: 0, water: 0, fish: 0, grilledFish: 0, starLantern: 0, starShield: 0, starWand: 0, starCompass: 0, campItem: 0, potItem: 0, benchItem: 0, scarecrowItem: 0 };
+const inventory = { seeds: 9, crop: 0, carrot: 0, tomato: 0, berry: 0, wildHerb: 0, poisonHerb: 0, potion: 0, meat: 0, birdMeat: 0, grass: 0, wood: 0, leaves: 0, stone: 0, iron: 0, salad: 0, cookedMeat: 0, cookedBird: 0, stew: 0, bandage: 0, charm: 0, tonic: 0, dust: 0, fang: 0, star: 0, water: 0, fish: 0, grilledFish: 0, starLantern: 0, starShield: 0, starWand: 0, starCompass: 0, campItem: 0, potItem: 0, benchItem: 0, scarecrowItem: 0 };
 const inventoryElements = Object.fromEntries(Object.keys(inventory).map(item => [item, document.querySelector(`#inventory-${item}`)]));
-const inventoryNames = { seeds: '🌱 씨앗', crop: '🌾 밀', carrot: '🥕 당근', tomato: '🍅 토마토', berry: '🫐 열매', potion: '🧪 회복 물약', meat: '🍖 고기', birdMeat: '🥩 새고기', grass: '🟩 흙 블록', wood: '🪵 나무', leaves: '🍃 잎', stone: '🪨 돌', iron: '⛓️ 철', salad: '🥗 잎 샐러드', cookedMeat: '🍖 구운 고기', cookedBird: '🍗 새고기 구이', stew: '🍲 채소 수프', bandage: '🩹 잎 붕대', charm: '🛡️ 방한 부적', tonic: '🧴 응급약', dust: '✨ 마력 가루', fang: '🦴 송곳니', star: '💎 별 조각', water: '💧 물', fish: '🐟 물고기', grilledFish: '🍳 구운 생선', starLantern: '🏮 별빛 랜턴', starShield: '🛡️ 별빛 보호막', starWand: '🌟 별빛 지팡이', starCompass: '🧭 별빛 나침반', campItem: '🔥 모닥불', potItem: '🍲 요리 냄비', benchItem: '⚒️ 작업대', scarecrowItem: '🪆 허수아비' };
+const inventoryNames = { seeds: '🌱 씨앗', crop: '🌾 밀', carrot: '🥕 당근', tomato: '🍅 토마토', berry: '🫐 열매', wildHerb: '🌼 야생 풀', poisonHerb: '🌿 독초', potion: '🧪 회복 물약', meat: '🍖 고기', birdMeat: '🥩 새고기', grass: '🟩 흙 블록', wood: '🪵 나무', leaves: '🍃 잎', stone: '🪨 돌', iron: '⛓️ 철', salad: '🥗 잎 샐러드', cookedMeat: '🍖 구운 고기', cookedBird: '🍗 새고기 구이', stew: '🍲 채소 수프', bandage: '🩹 잎 붕대', charm: '🛡️ 방한 부적', tonic: '🧴 응급약', dust: '✨ 마력 가루', fang: '🦴 송곳니', star: '💎 별 조각', water: '💧 물', fish: '🐟 물고기', grilledFish: '🍳 구운 생선', starLantern: '🏮 별빛 랜턴', starShield: '🛡️ 별빛 보호막', starWand: '🌟 별빛 지팡이', starCompass: '🧭 별빛 나침반', campItem: '🔥 모닥불', potItem: '🍲 요리 냄비', benchItem: '⚒️ 작업대', scarecrowItem: '🪆 허수아비' };
 const inventoryGrid = document.querySelector('#inventory-grid');
 const inventoryPanel = document.querySelector('#inventory-panel');
 const managementPanel = document.querySelector('#management-panel');
@@ -430,6 +430,7 @@ function useQuickItem() {
   if (slot.type !== 'item') return false;
   if (slot.key === 'water') { useWater(); return true; }
   if (slot.key === 'berry') { eatBerry(); return true; }
+  if (slot.key === 'wildHerb' || slot.key === 'poisonHerb') { eatWildPlant(slot.key); return true; }
   craftingStatus.textContent = '';
   campStatus.textContent = '';
   if (slot.key === 'potion') usePotion();
@@ -870,6 +871,7 @@ for (let i = 0; i < 90; i++) {
   tree(Math.cos(angle) * distance, Math.sin(angle) * distance, 0.7 + random() * 0.8);
 }
 const terrainDecorations = new THREE.Group();
+const wildPlants = [];
 const flowerColors = [0xffe3a3, 0xf4b5ba, 0xe4dcfa];
 const flowerMaterials = flowerColors.map(color => material(color));
 const dryPlantMaterial = material(0xa89158);
@@ -883,6 +885,9 @@ for (let i = 0; i < 150; i++) {
   decoration.position.set(x + 0.25, 0.11, z + 0.25);
   if (kind === 'sand') decoration.scale.set(0.7, 2.2, 0.7);
   terrainDecorations.add(decoration);
+  decoration.userData.plantId = i;
+  decoration.userData.poisonous = i % 2 === 0;
+  wildPlants.push(decoration);
 }
 scene.add(terrainDecorations);
 
@@ -1037,6 +1042,23 @@ updateProgressDisplay();
 
 let health = 100;
 let damageCooldown = 0;
+let poisonRemaining = 0;
+let poisonTick = 0;
+function eatWildPlant(key) {
+  if (!['wildHerb', 'poisonHerb'].includes(key) || !inventory[key]) { showFarmMessage('먹을 식물이 없어요'); return; }
+  if (key === 'wildHerb' && health >= 100) { showFarmMessage('체력이 이미 가득 찼어요'); return; }
+  inventory[key]--;
+  if (key === 'poisonHerb') { poisonRemaining = 10; poisonTick = 0; showFarmMessage('독초를 먹어 10초 동안 중독됐어요!'); }
+  else { health = Math.min(100, health + 3); updateHealth(); showFarmMessage('야생 풀을 먹고 체력 3을 회복했어요'); }
+  updateInventory(); saveGame();
+}
+function updatePoison(delta) {
+  if (poisonRemaining <= 0) return;
+  poisonRemaining = Math.max(0, poisonRemaining - delta);
+  poisonTick += delta;
+  if (poisonTick >= 2) { poisonTick -= 2; damagePlayer(2, true); }
+  if (poisonRemaining === 0) showFarmMessage('중독이 풀렸어요');
+}
 const healthFill = document.querySelector('#health-fill');
 const healthText = document.querySelector('#health-text');
 function updateHealth() {
@@ -1343,9 +1365,19 @@ function interactNearby() {
     const distance = Math.hypot(player.position.x - bush.position.x, player.position.z - bush.position.z);
     if (distance < nearestDistance) { nearest = { type: 'berry' }; nearestDistance = distance; }
   }
+  for (const plant of wildPlants) {
+    if (!plant.visible) continue;
+    const distance = Math.hypot(player.position.x - plant.position.x, player.position.z - plant.position.z);
+    if (distance < nearestDistance) { nearest = { type: 'wildPlant', plant }; nearestDistance = distance; }
+  }
   if (!nearest) { showFarmMessage('가까운 아이템이나 밭, 열매 덤불에서 F를 눌러 주세요'); return; }
   if (nearest.type === 'farm') { if (ownedTools.hoe) useFarm(); else showFarmMessage('먼저 괭이를 만들어 주세요'); return; }
   if (nearest.type === 'berry') { if (ownedTools.basket) gatherBerry(); else showFarmMessage('먼저 채집 바구니를 만들어 주세요'); return; }
+  if (nearest.type === 'wildPlant') {
+    nearest.plant.visible = false;
+    const item = nearest.plant.userData.poisonous ? 'poisonHerb' : 'wildHerb';
+    inventory[item]++; updateInventory(); showFarmMessage(`${inventoryNames[item]} 1개를 채집했어요`); saveGame(); return;
+  }
   const item = droppedItems[nearest.index];
   if (Object.hasOwn(ownedTools, item.key) && ownedTools[item.key] >= 99) { showFarmMessage('도구를 더 이상 들 수 없어요'); return; }
   if (!Object.hasOwn(ownedTools, item.key) && inventory[item.key] >= 1000000) { showFarmMessage('아이템을 더 이상 들 수 없어요'); return; }
@@ -1651,7 +1683,7 @@ function saveGame() {
   const existingTargets = new Set(targets.map(target => target.id));
   const existingBushes = new Set(berryBushes.filter(bush => bush.userData.hasBerries).map(bush => bush.userData.id));
   const data = {
-    version: 22, inventory: { ...inventory }, inventoryStacks: inventoryStacks.map(slot => slot ? { ...slot } : null), heldStack: heldStack ? { ...heldStack } : null, ownedTools: { ...ownedTools }, toolLevels: { ...toolLevels }, workbench, gold, health, harvestCount, merchantLocation, camp, cookingPot, potPosition, benchPosition, playerLevel, playerExperience, armorLevel, armorEquipped, openedChests: [...openedChests], scarecrows: scarecrows.map(({ x, z }) => ({ x, z })), quickSlotKeys: quickSlots.map(slot => slot?.key ?? null), dayNumber, dayTime, berryGrowth: berryBushes.map(bush => ({ id: bush.userData.id, days: bush.userData.growthDays })), removedMountainBlocks: [...removedMountainBlocks],
+    version: 23, inventory: { ...inventory }, inventoryStacks: inventoryStacks.map(slot => slot ? { ...slot } : null), heldStack: heldStack ? { ...heldStack } : null, ownedTools: { ...ownedTools }, toolLevels: { ...toolLevels }, workbench, gold, health, harvestCount, merchantLocation, camp, cookingPot, potPosition, benchPosition, playerLevel, playerExperience, armorLevel, armorEquipped, openedChests: [...openedChests], scarecrows: scarecrows.map(({ x, z }) => ({ x, z })), quickSlotKeys: quickSlots.map(slot => slot?.key ?? null), dayNumber, dayTime, berryGrowth: berryBushes.map(bush => ({ id: bush.userData.id, days: bush.userData.growthDays })), removedMountainBlocks: [...removedMountainBlocks], gatheredPlants: wildPlants.filter(plant => !plant.visible).map(plant => plant.userData.plantId), poisonRemaining, poisonTick,
     position: player.position.toArray(), selectedCrop, selectedTool,
     blocks: [...blocks.values()].map(block => ({ ...block.userData.cell, type: block.userData.type })),
     removedGround: [...groundOverrides.keys()],
@@ -1677,7 +1709,7 @@ function loadGame() {
     data = JSON.parse(saved);
     const validCount = value => Number.isSafeInteger(value) && value >= 0 && value <= 1000000;
   const validBlock = block => block && ['grass', 'wood', 'leaves', 'stone', 'iron'].includes(block.type) && Number.isInteger(block.x) && Math.abs(block.x) <= 63 && Number.isInteger(block.z) && Math.abs(block.z) <= 63 && Number.isInteger(block.y) && block.y >= 0 && block.y <= 15;
-    if (!data || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22].includes(data.version) || !data.inventory || !Object.keys(inventory).every(key => ((data.version < 4 && ['salad', 'cookedMeat', 'stew', 'bandage'].includes(key) || data.version < 5 && ['charm', 'tonic'].includes(key) || data.version < 8 && ['dust', 'fang', 'star'].includes(key) || data.version < 10 && key === 'water' || data.version < 11 && key === 'fish' || data.version < 14 && ['grilledFish', 'starLantern', 'starShield', 'starWand', 'starCompass'].includes(key) || data.version < 16 && key === 'birdMeat' || data.version < 18 && key === 'cookedBird' || data.version < 20 && ['campItem','potItem','benchItem','scarecrowItem'].includes(key) || data.version < 22 && key === 'iron') && data.inventory[key] === undefined) || validCount(data.inventory[key])) || (data.ownedTools !== undefined && (!data.ownedTools || !Object.keys(ownedTools).every(key => ((data.version === 1 && key === 'wand' || data.version < 7 && key === 'shovel' || data.version < 11 && key === 'rod' || data.version < 22 && key === 'bucket') && data.ownedTools[key] === undefined) || (Number.isInteger(data.ownedTools[key]) && data.ownedTools[key] >= (data.version === 1 ? 1 : 0) && data.ownedTools[key] <= 99)))) || !validCount(data.gold) || !validCount(data.harvestCount) || !Number.isFinite(data.health) || data.health <= 0 || data.health > 100 || !Array.isArray(data.position) || data.position.length !== 3 || !data.position.every(Number.isFinite) || Math.abs(data.position[0]) > 63 || data.position[1] < -1 || data.position[1] > 100 || Math.abs(data.position[2]) > 63 || !Array.isArray(data.blocks) || data.blocks.length > 10000 || !data.blocks.every(validBlock) || new Set(data.blocks.map(block => blockKey(block.x, block.y, block.z))).size !== data.blocks.length || !Array.isArray(data.plots) || data.plots.length < farmPlots.length || data.plots.length > 1000 || !data.plots.every((plot, index) => { if (index < farmPlots.length && plot === null) return true; if (!plot || (index >= farmPlots.length && (!Number.isInteger(plot.x) || !Number.isInteger(plot.z) || Math.abs(plot.x) > 63 || Math.abs(plot.z) > 63))) return false; return (index >= farmPlots.length && plot.key === null && plot.age === 0) || crops.some(crop => crop.key === plot.key && Number.isFinite(plot.age) && plot.age >= 0 && plot.age <= (data.version >= 17 ? crop.days : crop.seconds) && (data.version < 17 || Number.isInteger(plot.age) && typeof plot.watered === "boolean")); }) || !Array.isArray(data.removedTargets) || !data.removedTargets.every(id => initialTargetIds.includes(id)) || !Array.isArray(data.removedBushes) || !data.removedBushes.every(id => initialBushIds.includes(id)) || !Number.isInteger(data.selectedCrop) || data.selectedCrop < 0 || data.selectedCrop >= crops.length || ![null, 'hands', 'wand', 'pickaxe', 'axe', 'hoe', 'basket', 'shovel', 'rod', 'bucket'].includes(data.selectedTool) || ((data.version >= 2) && (!Array.isArray(data.removedGround) || data.removedGround.length > 16384 || !data.removedGround.every(key => { if (typeof key !== 'string' || !/^-?\d+,-?\d+$/.test(key)) return false; const [x, z] = key.split(',').map(Number); return x >= -groundSize && x < groundSize && z >= -groundSize && z < groundSize; }) || new Set(data.removedGround).size !== data.removedGround.length || !data.ownedTools || (data.selectedTool !== 'hands' && !data.ownedTools[data.selectedTool])) || (data.version >= 3 && (!Number.isInteger(data.merchantLocation) || data.merchantLocation < 0 || data.merchantLocation >= merchantLocations.length))) || (data.version >= 4 && ((data.camp !== null && (!data.camp || !Number.isInteger(data.camp.x) || !Number.isInteger(data.camp.z) || Math.abs(data.camp.x) > 63 || Math.abs(data.camp.z) > 63 || data.camp.y !== 0)) || typeof data.cookingPot !== 'boolean' || (data.version < 20 && data.cookingPot && !data.camp)))) throw new Error('Invalid save');
+    if (!data || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23].includes(data.version) || !data.inventory || !Object.keys(inventory).every(key => ((data.version < 4 && ['salad', 'cookedMeat', 'stew', 'bandage'].includes(key) || data.version < 5 && ['charm', 'tonic'].includes(key) || data.version < 8 && ['dust', 'fang', 'star'].includes(key) || data.version < 10 && key === 'water' || data.version < 11 && key === 'fish' || data.version < 14 && ['grilledFish', 'starLantern', 'starShield', 'starWand', 'starCompass'].includes(key) || data.version < 16 && key === 'birdMeat' || data.version < 18 && key === 'cookedBird' || data.version < 20 && ['campItem','potItem','benchItem','scarecrowItem'].includes(key) || data.version < 22 && key === 'iron' || data.version < 23 && ['wildHerb','poisonHerb'].includes(key)) && data.inventory[key] === undefined) || validCount(data.inventory[key])) || (data.ownedTools !== undefined && (!data.ownedTools || !Object.keys(ownedTools).every(key => ((data.version === 1 && key === 'wand' || data.version < 7 && key === 'shovel' || data.version < 11 && key === 'rod' || data.version < 22 && key === 'bucket') && data.ownedTools[key] === undefined) || (Number.isInteger(data.ownedTools[key]) && data.ownedTools[key] >= (data.version === 1 ? 1 : 0) && data.ownedTools[key] <= 99)))) || !validCount(data.gold) || !validCount(data.harvestCount) || !Number.isFinite(data.health) || data.health <= 0 || data.health > 100 || !Array.isArray(data.position) || data.position.length !== 3 || !data.position.every(Number.isFinite) || Math.abs(data.position[0]) > 63 || data.position[1] < -1 || data.position[1] > 100 || Math.abs(data.position[2]) > 63 || !Array.isArray(data.blocks) || data.blocks.length > 10000 || !data.blocks.every(validBlock) || new Set(data.blocks.map(block => blockKey(block.x, block.y, block.z))).size !== data.blocks.length || !Array.isArray(data.plots) || data.plots.length < farmPlots.length || data.plots.length > 1000 || !data.plots.every((plot, index) => { if (index < farmPlots.length && plot === null) return true; if (!plot || (index >= farmPlots.length && (!Number.isInteger(plot.x) || !Number.isInteger(plot.z) || Math.abs(plot.x) > 63 || Math.abs(plot.z) > 63))) return false; return (index >= farmPlots.length && plot.key === null && plot.age === 0) || crops.some(crop => crop.key === plot.key && Number.isFinite(plot.age) && plot.age >= 0 && plot.age <= (data.version >= 17 ? crop.days : crop.seconds) && (data.version < 17 || Number.isInteger(plot.age) && typeof plot.watered === "boolean")); }) || !Array.isArray(data.removedTargets) || !data.removedTargets.every(id => initialTargetIds.includes(id)) || !Array.isArray(data.removedBushes) || !data.removedBushes.every(id => initialBushIds.includes(id)) || !Number.isInteger(data.selectedCrop) || data.selectedCrop < 0 || data.selectedCrop >= crops.length || ![null, 'hands', 'wand', 'pickaxe', 'axe', 'hoe', 'basket', 'shovel', 'rod', 'bucket'].includes(data.selectedTool) || ((data.version >= 2) && (!Array.isArray(data.removedGround) || data.removedGround.length > 16384 || !data.removedGround.every(key => { if (typeof key !== 'string' || !/^-?\d+,-?\d+$/.test(key)) return false; const [x, z] = key.split(',').map(Number); return x >= -groundSize && x < groundSize && z >= -groundSize && z < groundSize; }) || new Set(data.removedGround).size !== data.removedGround.length || !data.ownedTools || (data.selectedTool !== 'hands' && !data.ownedTools[data.selectedTool])) || (data.version >= 3 && (!Number.isInteger(data.merchantLocation) || data.merchantLocation < 0 || data.merchantLocation >= merchantLocations.length))) || (data.version >= 4 && ((data.camp !== null && (!data.camp || !Number.isInteger(data.camp.x) || !Number.isInteger(data.camp.z) || Math.abs(data.camp.x) > 63 || Math.abs(data.camp.z) > 63 || data.camp.y !== 0)) || typeof data.cookingPot !== 'boolean' || (data.version < 20 && data.cookingPot && !data.camp)))) throw new Error('Invalid save');
   } catch {
     saveStatus.textContent = '저장된 게임을 읽지 못했어요. 기존 저장을 덮어쓰지 않습니다.';
     return false;
@@ -1687,6 +1719,7 @@ function loadGame() {
   if (data.version >= 12 && (!Array.isArray(data.scarecrows) || data.scarecrows.length > 50 || !data.scarecrows.every(item => item && Number.isInteger(item.x) && Number.isInteger(item.z) && Math.abs(item.x) <= 63 && Math.abs(item.z) <= 63) || new Set(data.scarecrows.map(item => `${item.x},${item.z}`)).size !== data.scarecrows.length)) { saveStatus.textContent = '저장된 게임을 읽지 못했어요. 기존 저장을 덮어쓰지 않습니다.'; return false; }
   if (data.version >= 17 && (!Number.isSafeInteger(data.dayNumber) || data.dayNumber < 1 || data.dayNumber > 1000000 || !Number.isFinite(data.dayTime) || data.dayTime < 0 || data.dayTime >= dayDuration)) { saveStatus.textContent = '저장된 게임을 읽지 못했어요. 기존 저장을 덮어쓰지 않습니다.'; return false; }
   if (data.version >= 21 && (!Array.isArray(data.berryGrowth) || data.berryGrowth.length !== initialBushIds.length || !data.berryGrowth.every(item => item && initialBushIds.includes(item.id) && Number.isInteger(item.days) && item.days >= 0 && item.days <= 4 && (item.days < 4) === data.removedBushes.includes(item.id)) || new Set(data.berryGrowth.map(item => item.id)).size !== initialBushIds.length || data.respawns.some(item => item.kind === 'bush'))) { saveStatus.textContent = '저장된 게임을 읽지 못했어요. 기존 저장을 덮어쓰지 않습니다.'; return false; }
+  if (data.version >= 23 && (!Array.isArray(data.gatheredPlants) || !data.gatheredPlants.every(id => Number.isInteger(id) && wildPlants.some(plant => plant.userData.plantId === id)) || new Set(data.gatheredPlants).size !== data.gatheredPlants.length || !Number.isFinite(data.poisonRemaining) || data.poisonRemaining < 0 || data.poisonRemaining > 10 || !Number.isFinite(data.poisonTick) || data.poisonTick < 0 || data.poisonTick >= 2)) { saveStatus.textContent = '저장된 게임을 읽지 못했어요. 기존 저장을 덮어쓰지 않습니다.'; return false; }
   if (data.version >= 22) {
     const validMountainKeys = new Set(mountainCells().map(cell => `${cell.x},${cell.y},${cell.z}`));
     if (!Array.isArray(data.removedMountainBlocks) || data.removedMountainBlocks.length > validMountainKeys.size || !data.removedMountainBlocks.every(key => typeof key === 'string' && validMountainKeys.has(key)) || new Set(data.removedMountainBlocks).size !== data.removedMountainBlocks.length) { saveStatus.textContent = '저장된 게임을 읽지 못했어요. 기존 저장을 덮어쓰지 않습니다.'; return false; }
@@ -1703,6 +1736,7 @@ function loadGame() {
   if (data.version >= 13 && (!Array.isArray(data.quickSlotKeys) || data.quickSlotKeys.length !== 9 || !data.quickSlotKeys.every(key => key === null || key === 'hands' || Object.hasOwn(inventory, key) || Object.hasOwn(ownedTools, key)) || new Set(data.quickSlotKeys.filter(Boolean)).size !== data.quickSlotKeys.filter(Boolean).length)) { saveStatus.textContent = '저장된 게임을 읽지 못했어요. 기존 저장을 덮어쓰지 않습니다.'; return false; }
   if (data.version >= 6 && (!Array.isArray(data.respawns) || !data.respawns.every(entry => entry && ['rock', 'animal', 'bush'].includes(entry.kind) && typeof entry.id === 'string' && Number.isFinite(entry.remaining) && entry.remaining > 0 && entry.remaining <= respawnTimes[entry.kind] && (entry.kind === 'bush' ? resourceBushes.has(entry.id) && data.removedBushes.includes(entry.id) : resourceTargets.get(entry.id)?.kind === entry.kind && data.removedTargets.includes(entry.id))) || new Set(data.respawns.map(entry => entry.id)).size !== data.respawns.length)) { saveStatus.textContent = '저장된 게임을 읽지 못했어요. 기존 저장을 덮어쓰지 않습니다.'; return false; }
   for (const key of Object.keys(inventory)) inventory[key] = data.inventory[key] ?? 0;
+  if (data.version >= 23) { for (const plant of wildPlants) if (data.gatheredPlants.includes(plant.userData.plantId)) plant.visible = false; poisonRemaining = data.poisonRemaining; poisonTick = data.poisonTick; }
   if (data.version >= 19) {
     inventoryStacks = data.inventoryStacks.map(slot => slot ? { ...slot } : null);
     heldStack = data.heldStack ? { ...data.heldStack } : null;
@@ -2346,6 +2380,7 @@ document.querySelector('#map-close').addEventListener('click', () => { mapPanel.
 function animate() {
   const delta = Math.min(clock.getDelta(), 0.05);
   if (playing) {
+    updatePoison(delta);
     updateCampHealing(delta);
     for (let i = droppedItems.length - 1; i >= 0; i--) {
       const item = droppedItems[i];
