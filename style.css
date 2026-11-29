@@ -24,6 +24,21 @@ small { display: block; font-family: 'Nunito Sans', sans-serif; font-size: 9px; 
 .event-alert[data-kind="gift"] { background: #345b42ee; }
 .event-alert[hidden], .event-tint[hidden] { display: none; }
 .event-tint { position: absolute; inset: 0; background: #8abce125; box-shadow: inset 0 0 100px #a9d8ff99; pointer-events: none; }
+.mini-map { position: absolute; left: 34px; top: 215px; padding: 8px; border: 1px solid #fff4d84d; border-radius: 9px; background: #263d38df; color: #f2efda; pointer-events: none; }
+.map-title { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 11px; font-weight: 700; }
+.map-title span { color: #d4c59f; font-size: 9px; }
+.mini-map canvas { display: block; width: 150px; height: 150px; border-radius: 4px; }
+.map-panel { width: min(580px, calc(100% - 32px)); z-index: 4; }
+.map-panel canvas { display: block; width: min(100%, 512px); height: auto; margin: 0 auto; border: 2px solid #e8d5a5; border-radius: 6px; image-rendering: pixelated; }
+.fishing-panel { z-index: 5; width: min(430px, calc(100% - 32px)); }
+.fishing-game { display: flex; justify-content: center; gap: 22px; align-items: center; margin: 18px 0; }
+.fishing-track { position: relative; width: 64px; height: 220px; overflow: hidden; border: 2px solid #d9e5ce; border-radius: 12px; background: linear-gradient(#8fc4ca, #366e85); }
+.fishing-zone { position: absolute; left: 3px; right: 3px; height: 25%; bottom: 0; border-radius: 6px; background: #86db8caa; border: 1px solid #d7ffbd; }
+.fishing-fish { position: absolute; left: 50%; bottom: 50%; transform: translate(-50%, 50%); font-size: 25px; }
+.fishing-info { flex: 1; max-width: 220px; font-size: 12px; }
+.fishing-progress { margin-top: 8px; height: 12px; border-radius: 8px; background: #41564d; overflow: hidden; }
+#fishing-progress-fill { height: 100%; width: 25%; background: #d5bf69; }
+#fishing-hold { touch-action: none; padding: 10px; font-size: 12px; }
 .inventory { position: absolute; top: 92px; right: 34px; width: 185px; padding: 12px; border: 1px solid #fff4d84d; border-radius: 10px; background: #263d38d9; color: #f2efda; font-size: 12px; }
 .inventory strong { display: block; margin-bottom: 9px; color: #f9dca7; font-family: 'Gowun Batang', serif; }
 .inventory strong button { float: right; width: auto; padding: 2px 7px; font-size: 10px; }
@@ -46,6 +61,10 @@ small { display: block; font-family: 'Nunito Sans', sans-serif; font-size: 9px; 
 .inventory-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 8px; }
 .inventory-grid div { min-height: 58px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 9px; border: 1px solid #fff4d82e; border-radius: 6px; background: #ffffff12; font-size: 12px; }
 .inventory-grid b { color: #f9dca7; text-align: right; }
+.inventory-grid .inventory-item { min-height: 58px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 9px; border: 1px solid #fff4d82e; border-radius: 6px; background: #ffffff12; color: #f2efda; text-align: left; font-size: 12px; }
+.inventory-grid .inventory-item:disabled { opacity: .45; cursor: not-allowed; }
+.inventory-quick-slots { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; margin-bottom: 10px; }
+.inventory-quick-slots button { min-width: 0; padding: 7px 2px; font-size: 11px; }
 .crafting { margin-top: 18px; padding: 12px; border: 1px solid #fff4d82e; border-radius: 8px; background: #ffffff0d; }
 .crafting h3 { font-size: 15px; }
 .crafting p { margin: 8px 0; }
@@ -104,4 +123,4 @@ button span { float: right; }
 button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .hint { color: #bcc9b5; font-size: 11px; margin: 16px 0 0; }
 .error { color: #ffb8a5; font-size: 12px; line-height: 1.5; margin-bottom: 0; }
-@media (max-width: 700px) { .hud { top: 16px; left: 16px; right: 16px; } .brand { font-size: 13px; } .health { top: 78px; left: 16px; width: 140px; } .inventory { top: 78px; right: 16px; width: 165px; padding: 8px; } .farm-status { bottom: 205px; font-size: 11px; } .crop-selection { bottom: 245px; } .instructions { width: calc(100% - 24px); gap: 8px 12px; bottom: 80px; font-size: 10px; } .quick-slots { width: calc(100% - 16px); gap: 3px; bottom: 8px; } .quick-slot { width: auto; flex: 1; min-width: 0; height: 55px; } .quick-slot .quick-icon { font-size: 16px; } .card { padding: 35px 24px 28px; } h1 { font-size: 25px; } }
+@media (max-width: 700px) { .hud { top: 16px; left: 16px; right: 16px; } .brand { font-size: 13px; } .health { top: 78px; left: 16px; width: 140px; } .mini-map { left: 16px; top: 205px; } .mini-map canvas { width: 105px; height: 105px; } .inventory { top: 78px; right: 16px; width: 165px; padding: 8px; } .farm-status { bottom: 205px; font-size: 11px; } .crop-selection { bottom: 245px; } .instructions { width: calc(100% - 24px); gap: 8px 12px; bottom: 80px; font-size: 10px; } .quick-slots { width: calc(100% - 16px); gap: 3px; bottom: 8px; } .quick-slot { width: auto; flex: 1; min-width: 0; height: 55px; } .quick-slot .quick-icon { font-size: 16px; } .card { padding: 35px 24px 28px; } h1 { font-size: 25px; } }
