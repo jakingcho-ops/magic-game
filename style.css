@@ -13,7 +13,8 @@ small { display: block; font-family: 'Nunito Sans', sans-serif; font-size: 9px; 
 .spell small { margin: 0 0 4px; font-size: 10px; letter-spacing: 0; }
 .spell-icon { width: 38px; height: 38px; font-size: 22px; color: #ffd38c; background: #ab654a; }
 .gold-display { margin-top: 7px; color: #f9dca7; font-size: 12px; font-weight: 800; }
-.health { position: absolute; top: 90px; left: 34px; width: 175px; padding: 10px 12px; border: 1px solid #fff4d84d; border-radius: 9px; background: #263d38d9; color: #fff3e7; pointer-events: none; }
+.player-sidebar { position: absolute; top: 90px; left: 34px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; pointer-events: none; }
+.health { width: 175px; padding: 10px 12px; border: 1px solid #fff4d84d; border-radius: 9px; background: #263d38d9; color: #fff3e7; pointer-events: none; }
 .health-label { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 6px; }
 .health-label strong { color: #ffada2; }
 .health-track { height: 9px; overflow: hidden; border-radius: 8px; background: #422e2e; }
@@ -24,7 +25,7 @@ small { display: block; font-family: 'Nunito Sans', sans-serif; font-size: 9px; 
 .event-alert[data-kind="gift"] { background: #345b42ee; }
 .event-alert[hidden], .event-tint[hidden] { display: none; }
 .event-tint { position: absolute; inset: 0; background: #8abce125; box-shadow: inset 0 0 100px #a9d8ff99; pointer-events: none; }
-.mini-map { position: absolute; left: 34px; top: 215px; padding: 8px; border: 1px solid #fff4d84d; border-radius: 9px; background: #263d38df; color: #f2efda; pointer-events: none; }
+.mini-map { padding: 8px; border: 1px solid #fff4d84d; border-radius: 9px; background: #263d38df; color: #f2efda; pointer-events: none; }
 .map-title { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 11px; font-weight: 700; }
 .map-title span { color: #d4c59f; font-size: 9px; }
 .mini-map canvas { display: block; width: 150px; height: 150px; border-radius: 4px; }
@@ -132,4 +133,4 @@ button span { float: right; }
 button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .hint { color: #bcc9b5; font-size: 11px; margin: 16px 0 0; }
 .error { color: #ffb8a5; font-size: 12px; line-height: 1.5; margin-bottom: 0; }
-@media (max-width: 700px) { .hud { top: 16px; left: 16px; right: 16px; } .brand { font-size: 13px; } .health { top: 78px; left: 16px; width: 140px; } .mini-map { left: 16px; top: 205px; } .mini-map canvas { width: 105px; height: 105px; } .inventory { top: 78px; right: 16px; width: 165px; padding: 8px; } .farm-status { bottom: 205px; font-size: 11px; } .crop-selection { bottom: 245px; } .instructions { width: calc(100% - 24px); gap: 8px 12px; bottom: 80px; font-size: 10px; } .quick-slots { width: calc(100% - 16px); gap: 3px; bottom: 8px; } .quick-slot { width: auto; flex: 1; min-width: 0; height: 55px; } .quick-slot .quick-icon { font-size: 16px; } .card { padding: 35px 24px 28px; } h1 { font-size: 25px; } }
+@media (max-width: 700px) { .hud { top: 16px; left: 16px; right: 16px; } .brand { font-size: 13px; } .player-sidebar { top: 78px; left: 16px; gap: 10px; } .health { width: 140px; } .mini-map canvas { width: 105px; height: 105px; } .inventory { top: 78px; right: 16px; width: 165px; padding: 8px; } .farm-status { bottom: 205px; font-size: 11px; } .crop-selection { bottom: 245px; } .instructions { width: calc(100% - 24px); gap: 8px 12px; bottom: 80px; font-size: 10px; } .quick-slots { width: calc(100% - 16px); gap: 3px; bottom: 8px; } .quick-slot { width: auto; flex: 1; min-width: 0; height: 55px; } .quick-slot .quick-icon { font-size: 16px; } .card { padding: 35px 24px 28px; } h1 { font-size: 25px; } }
