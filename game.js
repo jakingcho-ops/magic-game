@@ -224,7 +224,7 @@ function updateInventory() {
     slot.title = labelText;
     slot.addEventListener('click', () => { if (!stack.tool) moveInventoryStack(index); else { assigningQuickItem = item; document.querySelector('#quick-assign-status').textContent = `${labelText}을 넣을 빠른 칸을 선택하세요.`; updateInventorySelection(); } });
     if (!stack.tool) slot.addEventListener('contextmenu', event => { event.preventDefault(); moveInventoryStack(index, true); });
-    slot.addEventListener('dragstart', event => { assigningQuickItem = item; event.dataTransfer.setData('text/plain', `inventory:${item}`); event.dataTransfer.effectAllowed = 'move'; });
+    slot.addEventListener('dragstart', event => { assigningQuickItem = item; event.dataTransfer.setData('text/plain', `inventory:${item}:${stack.tool ? 'tool' : index}`); event.dataTransfer.effectAllowed = 'move'; });
     return slot;
   }));
   document.querySelector('#held-stack').textContent = heldStack ? `손에 든 아이템: ${inventoryNames[heldStack.key]} ${heldStack.count}개 · 빈 칸 클릭: 모두 놓기 / 우클릭: 1개 놓기` : '아이템을 우클릭하면 절반을 집습니다.';
@@ -260,8 +260,9 @@ function updateQuickSlots() {
     button.addEventListener('drop', event => {
       if (inventoryPanel.hidden) return;
       event.preventDefault();
+      event.stopPropagation();
       const payload = event.dataTransfer.getData('text/plain');
-      const key = payload.startsWith('inventory:') ? payload.slice('inventory:'.length) : payload;
+      const key = payload.startsWith('inventory:') ? payload.split(':')[1] : payload;
       if (key && (key === 'hands' || Object.hasOwn(ownedTools, key) || Object.hasOwn(inventory, key))) { moveToQuickSlotFromInventory(key, index); assigningQuickItem = null; updateInventorySelection(); document.querySelector('#quick-assign-status').textContent = `${index + 1}번 빠른 칸에 넣었어요.`; }
     });
     if (slot) { button.draggable = true; button.addEventListener('dragstart', event => { if (!inventoryPanel.hidden) { event.dataTransfer.setData('text/plain', slot.key); event.dataTransfer.effectAllowed = 'move'; } else event.preventDefault(); }); }
@@ -273,6 +274,13 @@ function moveToQuickSlotFromInventory(itemKey, index) {
   const existing = quickSlots.findIndex(slot => slot?.key === itemKey);
   if (existing >= 0 && existing !== index) quickSlots[existing] = quickSlots[index];
   quickSlots[index] = makeQuickItem(itemKey);
+  if (selectedQuickSlot === index) {
+    selectedQuickSlot = -1;
+    selectedTool = 'hands';
+    for (const model of Object.values(heldTools)) model.visible = false;
+    for (const button of document.querySelectorAll('[data-tool]')) button.setAttribute('aria-pressed', String(button.dataset.tool === 'hands'));
+    document.querySelector('#selected-tool').textContent = '맨손';
+  }
   updateQuickSlots(); saveGame();
 }
 const droppedItems = [];
@@ -288,6 +296,7 @@ function makeDroppedItem(key) {
 function discardItem(key) {
   const isTool = Object.hasOwn(ownedTools, key);
   if (isTool ? ownedTools[key] < 1 : !Object.hasOwn(inventory, key) || inventory[key] < 1) return false;
+  const droppedLevel = isTool ? toolLevels[key] : 0;
   if (isTool) {
     ownedTools[key]--;
     const button = document.querySelector(`[data-tool="${key}"]`);
@@ -304,7 +313,7 @@ function discardItem(key) {
       updateToolLevels();
     }
   } else inventory[key]--;
-  const level = isTool ? toolLevels[key] : 0;
+  const level = droppedLevel;
   const object = makeDroppedItem(key);
   const x = THREE.MathUtils.clamp(player.position.x - Math.sin(yaw) * 1.5, -63, 62);
   const z = THREE.MathUtils.clamp(player.position.z - Math.cos(yaw) * 1.5, -63, 62);
@@ -327,7 +336,11 @@ document.addEventListener('drop', event => {
   const payload = event.dataTransfer.getData('text/plain');
   if (!payload.startsWith('inventory:')) return;
   event.preventDefault();
-  discardItem(payload.slice('inventory:'.length));
+  const [, key, source] = payload.split(':');
+  const index = Number(source);
+  if (source !== 'tool' && (!Number.isInteger(index) || inventoryStacks[index]?.key !== key || inventoryStacks[index].count < 1)) return;
+  if (source !== 'tool') { inventoryStacks[index].count--; if (!inventoryStacks[index].count) inventoryStacks[index] = null; }
+  discardItem(key);
 });
 function selectQuickSlot(index) {
   const slot = quickSlots[index];
