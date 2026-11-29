@@ -71,6 +71,8 @@ small { display: block; font-family: 'Nunito Sans', sans-serif; font-size: 9px; 
 .inventory-storage .inventory-item { position: relative; display: grid; place-items: center; min-width: 0; width: 100%; min-height: 0; aspect-ratio: 1; padding: 2px; border: 2px solid; border-color: #747168 #eee9d8 #eee9d8 #747168; border-radius: 1px; background: #8a897e; color: #fff; }
 .inventory-storage .inventory-item:disabled { opacity: 1; cursor: default; }
 .inventory-storage .inventory-item.is-selected { outline: 3px solid #fff0a4; outline-offset: -3px; }
+.inventory-storage .inventory-item.inventory-empty { cursor: pointer; }
+#held-stack { min-height: 18px; color: #303630; font-weight: 700; }
 .inventory-storage .inventory-item-icon { display: block; font-size: clamp(16px, 3vw, 26px); line-height: 1; }
 .inventory-storage .inventory-item b { position: absolute; right: 2px; bottom: 0; color: #fff; font-size: 10px; text-shadow: 1px 1px #222; }
 .crafting { margin-top: 18px; padding: 12px; border: 1px solid #fff4d82e; border-radius: 8px; background: #ffffff0d; }
