@@ -1208,6 +1208,15 @@ function collectStation(tool, root) {
 }
 function nearCamp() { return camp && Math.hypot(player.position.x - camp.x, player.position.z - camp.z) <= 3 && Math.abs(player.position.y - camp.y) <= 2; }
 let campHealingElapsed = 0;
+let nightColdElapsed = 0;
+function updateNightCold(delta) {
+  if (dayTime < dayDuration * 0.7 || nearCamp()) { nightColdElapsed = 0; return; }
+  nightColdElapsed += delta;
+  if (nightColdElapsed < 5) return;
+  nightColdElapsed -= 5;
+  damagePlayer(2, true);
+  showFarmMessage('밤의 추위로 체력이 줄었어요. 모닥불 근처로 가세요');
+}
 function updateCampHealing(delta) {
   if (!nearCamp() || health >= 100) { campHealingElapsed = 0; return; }
   campHealingElapsed += delta;
@@ -2399,6 +2408,7 @@ function animate() {
   const delta = Math.min(clock.getDelta(), 0.05);
   if (playing) {
     updatePoison(delta);
+    updateNightCold(delta);
     updateCampHealing(delta);
     for (let i = droppedItems.length - 1; i >= 0; i--) {
       const item = droppedItems[i];
