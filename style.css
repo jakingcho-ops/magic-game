@@ -6,6 +6,14 @@ html, body, #game, #scene { width: 100%; height: 100%; margin: 0; overflow: hidd
 #game { position: relative; background: #b2d3c8; }
 #scene canvas { display: block; width: 100%; height: 100%; }
 .hud { position: absolute; top: 28px; left: 34px; right: 34px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; color: #f8f5df; text-shadow: 0 2px 12px #284d3d80; }
+.hud-actions { display: flex; align-items: center; gap: 10px; }
+.settings-icon { width: 44px; height: 44px; padding: 0; border: 1px solid #fff8c980; border-radius: 50%; background: #526b56d9; color: #fff3bd; font-size: 24px; line-height: 1; pointer-events: auto; }
+.settings-icon:hover { background: #688068; }
+.settings-panel { z-index: 5; }
+.settings-panel h3 { margin-top: 18px; font-size: 15px; }
+.settings-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
+.settings-controls span { padding: 8px; border-radius: 5px; background: #ffffff12; font-size: 12px; }
+.settings-controls b { color: #f9dca7; }
 .brand, .spell { display: flex; align-items: center; gap: 12px; font-family: 'Gowun Batang', serif; font-size: 16px; font-weight: 700; }
 .brand-icon, .spell-icon { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #fff8c980; border-radius: 50%; font-size: 24px; color: #fff3bd; background: #526b5680; }
 small { display: block; font-family: 'Nunito Sans', sans-serif; font-size: 9px; letter-spacing: .17em; font-weight: 700; margin-top: 4px; opacity: .8; }

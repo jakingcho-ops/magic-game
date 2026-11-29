@@ -5,6 +5,28 @@ const sceneElement = document.querySelector('#scene');
 const miniMapCanvas = document.querySelector('#mini-map-canvas');
 const worldMapCanvas = document.querySelector('#world-map-canvas');
 const mapPanel = document.querySelector('#map-panel');
+const settingsPanel = document.querySelector('#settings-panel');
+const settingsOpen = document.querySelector('#settings-open');
+const settingsClose = document.querySelector('#settings-close');
+function openSettings() {
+  if (!settingsPanel.hidden) return;
+  if (!document.querySelector('#fishing-panel').hidden || !document.querySelector('#witch-panel').hidden) return;
+  if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
+  if (playing) pause();
+  closeInventory(); closeManagement(); closeMerchant();
+  mapPanel.hidden = true;
+  if (!guidePanel.hidden) hideGuide(true);
+  settingsPanel.hidden = false;
+  settingsOpen.setAttribute('aria-expanded', 'true');
+  settingsClose.focus();
+}
+function closeSettings() {
+  settingsPanel.hidden = true;
+  settingsOpen.setAttribute('aria-expanded', 'false');
+  settingsOpen.focus();
+}
+settingsOpen.addEventListener('click', openSettings);
+settingsClose.addEventListener('click', closeSettings);
 function drawMap(canvas) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
@@ -2086,6 +2108,7 @@ function pause() {
   saveGame();
 }
 startButton.addEventListener('click', () => {
+  if (!settingsPanel.hidden) closeSettings();
   closeInventory();
   closeManagement();
   closeMerchant();
@@ -2121,6 +2144,10 @@ document.addEventListener('mousedown', event => {
 });
 renderer.domElement.addEventListener('contextmenu', event => event.preventDefault());
 document.addEventListener('keydown', event => {
+  if (!settingsPanel.hidden) {
+    if (event.code === 'Escape') { event.preventDefault(); closeSettings(); }
+    return;
+  }
   if (event.code === 'KeyE' && !event.repeat && playing && openWitch()) return;
   if (event.code === 'KeyT' && !event.repeat && !guidePanel.hidden) { hideGuide(true); return; }
   if (event.code === 'KeyT' && !event.repeat && !managementPanel.hidden) { closeManagement(); return; }
@@ -2156,11 +2183,18 @@ document.addEventListener('keydown', event => {
 document.addEventListener('keyup', event => { if (fishing && event.code === 'Space') { event.preventDefault(); fishing.holding = false; } keys.delete(event.code); });
 window.addEventListener('blur', () => { if (fishing) fishing.holding = false; if (playing) pause(); });
 window.addEventListener('pagehide', saveGame);
-window.addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
+function fitScreen() {
+  const box = renderer.domElement.parentElement;
+  const width = Math.max(1, box.clientWidth || innerWidth);
+  const height = Math.max(1, box.clientHeight || innerHeight);
+  camera.aspect = width / height;
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(width, height, false);
+}
+window.addEventListener('resize', fitScreen);
+if (window.ResizeObserver) new ResizeObserver(fitScreen).observe(renderer.domElement.parentElement);
+fitScreen();
 
 saveEnabled = loadGame();
 updateDayDisplay();

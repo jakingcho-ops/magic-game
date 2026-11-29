@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>작은 마법 연습장</title>
-  <link rel="stylesheet" href="./style.css?v=20">
+  <link rel="stylesheet" href="./style.css?v=21">
 </head>
 <body>
   <main id="game" aria-label="작은 마법 연습장">
     <div id="scene"></div>
     <div class="hud">
       <div class="brand"><span class="brand-icon">✦</span><span>작은 마법 연습장<small>SMALL MAGIC PRACTICE</small></span></div>
-      <div class="spell"><span class="spell-icon">✺</span><span><small>선택한 도구</small><span id="selected-tool">맨손</span></span></div>
+      <div class="hud-actions"><div class="spell"><span class="spell-icon">✺</span><span><small>선택한 도구</small><span id="selected-tool">맨손</span></span></div><button id="settings-open" class="settings-icon" type="button" aria-label="설정 열기" aria-expanded="false">⚙</button></div>
     </div>
     <div class="player-sidebar"><section class="health" aria-label="체력">
       <div class="health-label"><strong>♥ 체력</strong><span id="health-text">100 / 100</span></div>
@@ -96,6 +96,11 @@
       <canvas id="world-map-canvas" width="512" height="512" aria-label="내 위치가 표시된 전체 지도"></canvas>
       <p>🌿 초원 · 🌲 숲 · 🏜️ 모래 · 🪨 돌 · 🍂 가을 · 💧 물</p>
     </section>
+    <section id="settings-panel" class="inventory-panel settings-panel" hidden aria-label="설정" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="inventory-panel-head"><h2 id="settings-title">⚙ 설정</h2><button id="settings-close" type="button">닫기</button></div>
+      <h3>조작 방법</h3><div class="settings-controls"><span><b>W A S D</b> 이동</span><span><b>Space</b> 점프</span><span><b>마우스</b> 시점</span><span><b>왼쪽 클릭</b> 선택 항목 사용</span><span><b>오른쪽 클릭</b> 블록 놓기</span><span><b>1~9</b> 빠른 칸 선택</span><span><b>F / G</b> 줍기 · 농사 · 채집</span><span><b>R</b> 물 모으기 · 주기</span><span><b>C</b> 작물 바꾸기</span><span><b>E</b> 상인 · 상자</span><span><b>I</b> 가방</span><span><b>T</b> 안내 · 제작</span><span><b>M</b> 지도</span><span><b>Esc</b> 일시정지</span></div><p>괭이는 밭을 만들고, 곡괭이는 돌을 캐며, 삽은 흙을 팝니다.</p>
+      <h3>소리</h3><p>현재 게임에는 소리가 없어 음량을 조절할 수 없습니다.</p>
+    </section>
     <section id="fishing-panel" class="inventory-panel fishing-panel" hidden aria-label="낚시 미니게임" aria-describedby="fishing-help">
       <div class="inventory-panel-head"><h2>🎣 물고기를 잡아라!</h2><button id="fishing-cancel" type="button">그만두기</button></div>
       <p id="fishing-help">스페이스바 또는 아래 버튼을 누르면 초록 막대가 올라가고, 놓으면 내려가요. 물고기를 막대 안에 오래 두세요.</p>
@@ -104,7 +109,6 @@
     <div class="bottom-hud">
     <div id="farm-status" class="farm-status" role="status">시작 지점 오른쪽 밭에 가까이 가서 F · 수확 0개</div>
     <div class="crop-selection">심을 작물: <strong id="selected-crop">밀</strong> · C 작물 바꾸기</div>
-    <div class="instructions"><span><b>W A S D</b> 이동</span><span><b>SPACE</b> 점프</span><span><b>마우스</b> 시점</span><span><b>왼쪽 클릭</b> 선택 항목 사용</span><span><b>괭이</b> 밭 만들기</span><span><b>곡괭이</b> 돌 캐기</span><span><b>삽</b> 흙 파기</span><span><b>오른쪽 클릭</b> 블록 놓기</span><span><b>F / G</b> 줍기 / 농사 / 채집</span><span><b>R</b> 물 모으기 / 주기</span><span><b>C</b> 작물 바꾸기</span><span><b>E</b> 상인 / 상자</span><span><b>I</b> 가방</span><span><b>T</b> 안내 / 제작</span><span><b>ESC</b> 일시정지</span></div>
     <nav id="quick-slots" class="quick-slots" aria-label="빠른 선택 칸"></nav>
     </div>
     <section id="overlay" class="overlay" aria-label="게임 시작">
@@ -119,6 +123,6 @@
       </div>
     </section>
   </main>
-  <script type="module" src="./game.js?v=30"></script>
+  <script type="module" src="./game.js?v=32"></script>
 </body>
 </html>
