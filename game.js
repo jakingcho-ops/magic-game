@@ -130,7 +130,7 @@ for (const button of document.querySelectorAll('[data-recipe-category]')) {
   });
 }
 const salePrices = { crop: 8, carrot: 10, tomato: 12, berry: 4, meat: 12, fish: 10 };
-const buyPrices = { charm: 25, tonic: 18 };
+const buyPrices = { charm: 100, tonic: 75 };
 function updateInventory() {
   for (const item of Object.keys(inventory)) inventoryElements[item].textContent = inventory[item];
   if (quickTrackingReady) for (const item of Object.keys(inventory)) {
