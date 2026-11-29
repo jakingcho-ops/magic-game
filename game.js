@@ -1682,7 +1682,7 @@ function loadGame() {
     saveStatus.textContent = '저장된 게임을 읽지 못했어요. 기존 저장을 덮어쓰지 않습니다.';
     return false;
   }
-  if (data.version >= 5 && (typeof data.workbench !== 'boolean' || (data.version < 20 && data.workbench && !data.camp) || !data.toolLevels || !Object.keys(toolLevels).every(key => ((data.version < 7 && key === 'shovel' || data.version < 11 && key === 'rod' || data.version < 22 && key === 'bucket') && data.toolLevels[key] === undefined || Number.isInteger(data.toolLevels[key]) && data.toolLevels[key] >= 0 && data.toolLevels[key] <= 3 && (data.ownedTools[key] > 0 ? data.toolLevels[key] >= 1 : data.toolLevels[key] === 0))))) { saveStatus.textContent = '저장된 게임을 읽지 못했어요. 기존 저장을 덮어쓰지 않습니다.'; return false; }
+  if (data.version >= 5 && (typeof data.workbench !== 'boolean' || (data.version < 20 && data.workbench && !data.camp) || !data.toolLevels || !Object.keys(toolLevels).every(key => ((data.version < 7 && key === 'shovel' || data.version < 11 && key === 'rod' || key === 'bucket' && !data.ownedTools[key]) && data.toolLevels[key] === undefined || Number.isInteger(data.toolLevels[key]) && data.toolLevels[key] >= 0 && data.toolLevels[key] <= 3 && (data.ownedTools[key] > 0 ? data.toolLevels[key] >= 1 : data.toolLevels[key] === 0))))) { saveStatus.textContent = '저장된 게임을 읽지 못했어요. 기존 저장을 덮어쓰지 않습니다.'; return false; }
   if (data.version >= 8 && (!Number.isInteger(data.playerLevel) || data.playerLevel < 1 || data.playerLevel > 100 || !Number.isInteger(data.playerExperience) || data.playerExperience < 0 || data.playerExperience > 3000 || !Number.isInteger(data.armorLevel) || data.armorLevel < 0 || data.armorLevel > 3 || typeof data.armorEquipped !== 'boolean' || !Array.isArray(data.openedChests) || !data.openedChests.every(id => Number.isInteger(id) && id >= 0 && id < chestPositions.length) || new Set(data.openedChests).size !== data.openedChests.length)) { saveStatus.textContent = '저장된 게임을 읽지 못했어요. 기존 저장을 덮어쓰지 않습니다.'; return false; }
   if (data.version >= 12 && (!Array.isArray(data.scarecrows) || data.scarecrows.length > 50 || !data.scarecrows.every(item => item && Number.isInteger(item.x) && Number.isInteger(item.z) && Math.abs(item.x) <= 63 && Math.abs(item.z) <= 63) || new Set(data.scarecrows.map(item => `${item.x},${item.z}`)).size !== data.scarecrows.length)) { saveStatus.textContent = '저장된 게임을 읽지 못했어요. 기존 저장을 덮어쓰지 않습니다.'; return false; }
   if (data.version >= 17 && (!Number.isSafeInteger(data.dayNumber) || data.dayNumber < 1 || data.dayNumber > 1000000 || !Number.isFinite(data.dayTime) || data.dayTime < 0 || data.dayTime >= dayDuration)) { saveStatus.textContent = '저장된 게임을 읽지 못했어요. 기존 저장을 덮어쓰지 않습니다.'; return false; }
@@ -1728,7 +1728,7 @@ function loadGame() {
     button.querySelector('b').textContent = ownedTools[key];
     button.disabled = ownedTools[key] === 0;
   }
-  for (const key of Object.keys(toolLevels)) toolLevels[key] = data.version >= 11 ? data.toolLevels[key] : data.version >= 7 ? (data.toolLevels[key] ?? 0) : data.version >= 5 ? (data.toolLevels[key] ?? 0) : ownedTools[key] ? 1 : 0;
+  for (const key of Object.keys(toolLevels)) toolLevels[key] = data.version >= 5 ? (data.toolLevels[key] ?? 0) : ownedTools[key] ? 1 : 0;
   workbench = data.version >= 5 && data.workbench;
   updateToolLevels();
   gold = data.gold;
@@ -1767,6 +1767,10 @@ function loadGame() {
   blocks.clear();
   for (const block of data.blocks) addBlock(block.x, block.y, block.z, block.type);
   if (data.version >= 22) for (const key of data.removedMountainBlocks) removedMountainBlocks.add(key);
+  else for (const cell of mountainCells()) {
+    const occupied = (data.position[1] < cell.y + 1 && data.position[1] + 1.8 > cell.y && Math.abs(data.position[0] - cell.x) < 0.82 && Math.abs(data.position[2] - cell.z) < 0.82) || [camp, potPosition, benchPosition, ...scarecrows].some(item => item && Math.abs(item.x - cell.x) < 1 && Math.abs(item.z - cell.z) < 1) || farmPlots.some(plot => plot.active && Math.abs(plot.soil.position.x - cell.x) < 0.8 && Math.abs(plot.soil.position.z - cell.z) < 0.8);
+    if (occupied) removedMountainBlocks.add(blockKey(cell.x, cell.y, cell.z));
+  }
   buildMountains();
   data.plots.forEach((plot, index) => {
     if (!plot || !plot.key) return;
@@ -1846,7 +1850,10 @@ function spawnMonsterWave() {
     }
     monster.position.set(pos.x, 0, pos.z);
     scene.add(monster); monsters.push(monster);
-    targets.push({ id: `monster-${nextMonsterId++}`, object: monster, kind: 'monster', name: kind.name, temperament: kind.temperament, provoked: false, tier, hp: tier + 1, maxHp: tier + 1, damage: 8 + tier * 5, experience: tier * 15, drop: tier === 1 ? { ...kind.drop } : tier === 2 ? { ...kind.drop, fang: 1 } : { ...kind.drop, fang: 2, star: 1 }, center: new THREE.Vector3(pos.x, 0.7, pos.z), radius: 0.7 + tier * 0.1, minY: 0, maxY: 1.8 });
+    const hostile = kind.temperament === 'hostile';
+    const maxHp = hostile ? Math.ceil((tier + 1) * 1.25) : tier + 1;
+    const damage = hostile ? Math.ceil((8 + tier * 5) * 1.25) : 8 + tier * 5;
+    targets.push({ id: `monster-${nextMonsterId++}`, object: monster, kind: 'monster', name: kind.name, temperament: kind.temperament, provoked: false, tier, hp: maxHp, maxHp, damage, experience: tier * 15, drop: tier === 1 ? { ...kind.drop } : tier === 2 ? { ...kind.drop, fang: 1 } : { ...kind.drop, fang: 2, star: 1 }, center: new THREE.Vector3(pos.x, 0.7, pos.z), radius: 0.7 + tier * 0.1, minY: 0, maxY: 1.8 });
   }
   if (!monsters.length) { monsterWave = false; announceEvent('몬스터가 나타날 자리를 찾지 못했어요.', 'gift'); return; }
   const hostileCount = targets.filter(target => target.kind === 'monster' && target.temperament === 'hostile').length;
@@ -1859,8 +1866,9 @@ function updateMonsters(delta) {
     const dx = player.position.x - monster.position.x, dz = player.position.z - monster.position.z;
     const distance = Math.hypot(dx, dz);
     if (hostile && distance > 1 && distance < 18) {
-      const x = monster.position.x + dx / distance * 0.85 * delta;
-      const z = monster.position.z + dz / distance * 0.85 * delta;
+      const speed = target.temperament === 'hostile' ? 0.85 * 1.25 : 0.85;
+      const x = monster.position.x + dx / distance * speed * delta;
+      const z = monster.position.z + dz / distance * speed * delta;
       if (walkableForWanderer(x, z)) { monster.position.x = x; monster.position.z = z; }
       monster.rotation.y = Math.atan2(dx, dz);
     }
