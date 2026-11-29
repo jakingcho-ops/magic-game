@@ -53,8 +53,7 @@
     <section id="inventory-panel" class="inventory-panel" hidden aria-label="인벤토리 창">
       <div class="inventory-panel-head"><h2>인벤토리</h2><button id="inventory-close" type="button">닫기</button></div>
       <button id="guide-open" class="guide-open" type="button">📘 생존 안내서 열기</button>
-      <p>모험 중 모은 물건 · 물건을 누른 뒤 원하는 빠른 칸 번호를 누르세요.</p><p id="quick-assign-status" role="status">빠른 칸에 넣을 물건을 골라 주세요.</p><div id="inventory-quick-slots" class="inventory-quick-slots" aria-label="빠른 칸 등록"></div>
-      <div id="inventory-grid" class="inventory-grid"></div>
+      <div class="inventory-storage"><p>가방 · 물건을 빠른 칸으로 끌거나 차례로 눌러 옮기세요.</p><div id="inventory-grid" class="inventory-grid"></div><p class="hotbar-label">빠른 칸</p><div id="inventory-quick-slots" class="inventory-quick-slots" aria-label="빠른 칸 등록"></div><p id="quick-assign-status" role="status">빠른 칸에 넣을 물건을 골라 주세요.</p></div>
       <div class="shop"><h3>물건 판매</h3><p>보유 금화: <strong id="gold-count">20</strong>개</p><div class="shop-list"><button type="button" data-sell="crop">🌾 밀 팔기 · 8금화</button><button type="button" data-sell="carrot">🥕 당근 팔기 · 10금화</button><button type="button" data-sell="tomato">🍅 토마토 팔기 · 12금화</button><button type="button" data-sell="berry">🫐 열매 팔기 · 4금화</button><button type="button" data-sell="meat">🍖 고기 팔기 · 12금화</button><button type="button" data-sell="fish">🐟 물고기 팔기 · 10금화</button></div><p id="shop-status" role="status" aria-live="polite">물건을 하나씩 팔 수 있어요.</p></div>
       <div class="recipe-book"><h3>📖 레시피 북</h3><p>만들고 싶은 종류를 골라 보세요.</p>
         <div class="recipe-categories" role="group" aria-label="레시피 종류"><button type="button" data-recipe-category="tools" aria-pressed="true">⛏️ 도구</button><button type="button" data-recipe-category="upgrade" aria-pressed="false">⚒️ 강화</button><button type="button" data-recipe-category="armor" aria-pressed="false">🛡️ 갑옷</button><button type="button" data-recipe-category="cooking" aria-pressed="false">🍲 요리</button><button type="button" data-recipe-category="camp" aria-pressed="false">🔥 야영</button><button type="button" data-recipe-category="recovery" aria-pressed="false">🧪 회복</button></div>
@@ -113,6 +112,6 @@
       </div>
     </section>
   </main>
-  <script type="module" src="./game.js?v=13"></script>
+  <script type="module" src="./game.js?v=15"></script>
 </body>
 </html>
