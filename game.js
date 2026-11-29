@@ -159,7 +159,7 @@ function updateInventory() {
     slot.append(label, count);
     slot.title = labelText;
     slot.addEventListener('click', () => { assigningQuickItem = assigningQuickItem === item ? null : item; document.querySelector('#quick-assign-status').textContent = assigningQuickItem ? `${labelText}을 넣을 빠른 칸을 선택하세요.` : '선택을 취소했어요.'; updateInventorySelection(); });
-    slot.addEventListener('dragstart', event => { assigningQuickItem = item; event.dataTransfer.setData('text/plain', item); event.dataTransfer.effectAllowed = 'move'; });
+    slot.addEventListener('dragstart', event => { assigningQuickItem = item; event.dataTransfer.setData('text/plain', `inventory:${item}`); event.dataTransfer.effectAllowed = 'move'; });
     return slot;
   }));
   updateInventorySelection();
@@ -194,7 +194,8 @@ function updateQuickSlots() {
     button.addEventListener('drop', event => {
       if (inventoryPanel.hidden) return;
       event.preventDefault();
-      const key = event.dataTransfer.getData('text/plain');
+      const payload = event.dataTransfer.getData('text/plain');
+      const key = payload.startsWith('inventory:') ? payload.slice('inventory:'.length) : payload;
       if (key && (key === 'hands' || Object.hasOwn(ownedTools, key) || Object.hasOwn(inventory, key))) { moveToQuickSlotFromInventory(key, index); assigningQuickItem = null; updateInventorySelection(); document.querySelector('#quick-assign-status').textContent = `${index + 1}번 빠른 칸에 넣었어요.`; }
     });
     if (slot) { button.draggable = true; button.addEventListener('dragstart', event => { if (!inventoryPanel.hidden) { event.dataTransfer.setData('text/plain', slot.key); event.dataTransfer.effectAllowed = 'move'; } else event.preventDefault(); }); }
@@ -208,6 +209,52 @@ function moveToQuickSlotFromInventory(itemKey, index) {
   quickSlots[index] = makeQuickItem(itemKey);
   updateQuickSlots(); saveGame();
 }
+const droppedItems = [];
+const droppedGeometry = new THREE.BoxGeometry(0.3, 0.3, 0.3);
+const droppedMaterial = new THREE.MeshStandardMaterial({ color: 0xf4db8b, emissive: 0x5a4015 });
+function discardItem(key) {
+  const isTool = Object.hasOwn(ownedTools, key);
+  if (isTool ? ownedTools[key] < 1 : !Object.hasOwn(inventory, key) || inventory[key] < 1) return false;
+  if (isTool) {
+    ownedTools[key]--;
+    const button = document.querySelector(`[data-tool="${key}"]`);
+    button.querySelector('b').textContent = ownedTools[key];
+    button.disabled = ownedTools[key] === 0;
+    if (ownedTools[key] === 0) {
+      toolLevels[key] = 0;
+      if (selectedTool === key) {
+        selectedTool = 'hands';
+        for (const model of Object.values(heldTools)) model.visible = false;
+        for (const toolButton of document.querySelectorAll('[data-tool]')) toolButton.setAttribute('aria-pressed', String(toolButton.dataset.tool === 'hands'));
+        document.querySelector('#selected-tool').textContent = '맨손';
+      }
+      updateToolLevels();
+    }
+  } else inventory[key]--;
+  const object = new THREE.Mesh(droppedGeometry, droppedMaterial);
+  const x = THREE.MathUtils.clamp(player.position.x - Math.sin(yaw) * 1.5, -63, 62);
+  const z = THREE.MathUtils.clamp(player.position.z - Math.cos(yaw) * 1.5, -63, 62);
+  const y = terrainKind(Math.round(x), Math.round(z)) === 'water' ? -0.75 : 0.25;
+  object.position.set(x, y, z);
+  scene.add(object);
+  droppedItems.push({ object, remaining: 30 });
+  assigningQuickItem = null;
+  if (!isTool && key === 'berry') updateBasketBerries();
+  updateInventory();
+  document.querySelector('#quick-assign-status').textContent = '아이템 1개를 바닥에 버렸어요. 30초 뒤 사라집니다.';
+  saveGame();
+  return true;
+}
+document.addEventListener('dragover', event => {
+  if (!inventoryPanel.hidden && !event.target.closest('#inventory-panel') && !event.target.closest('#quick-slots')) event.preventDefault();
+});
+document.addEventListener('drop', event => {
+  if (inventoryPanel.hidden || event.target.closest('#inventory-panel') || event.target.closest('#quick-slots')) return;
+  const payload = event.dataTransfer.getData('text/plain');
+  if (!payload.startsWith('inventory:')) return;
+  event.preventDefault();
+  discardItem(payload.slice('inventory:'.length));
+});
 function selectQuickSlot(index) {
   const slot = quickSlots[index];
   if (!slot) { showFarmMessage('비어 있는 빠른 칸이에요'); return; }
@@ -1858,6 +1905,12 @@ document.querySelector('#map-close').addEventListener('click', () => { mapPanel.
 function animate() {
   const delta = Math.min(clock.getDelta(), 0.05);
   if (playing) {
+    for (let i = droppedItems.length - 1; i >= 0; i--) {
+      const item = droppedItems[i];
+      item.remaining -= delta;
+      item.object.rotation.y += delta * 2;
+      if (item.remaining <= 0) { scene.remove(item.object); droppedItems.splice(i, 1); }
+    }
     updateRespawns(delta);
     updateWanderers(delta);
     updateWitch(delta);
